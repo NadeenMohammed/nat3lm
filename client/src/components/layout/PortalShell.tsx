@@ -17,6 +17,7 @@ interface PortalShellProps {
   navItems: NavItem[];
   activeTab: string;
   onSelectTab: (id: string) => void;
+  mainClassName?: string;
   children: React.ReactNode;
 }
 
@@ -26,6 +27,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   navItems,
   activeTab,
   onSelectTab,
+  mainClassName,
   children,
 }) => {
   const { user, lang, t, logout } = usePlatform();
@@ -150,7 +152,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
         </button>
       </aside>
 
-      <div className="portal-main">{children}</div>
+      <div className={`portal-main${mainClassName ? ` ${mainClassName}` : ''}`}>{children}</div>
     </div>
   );
 };

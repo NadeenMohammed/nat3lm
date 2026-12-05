@@ -39,11 +39,11 @@ import { fallbackCourses } from '../../data/catalogFallback';
 import { fallbackBlogPosts } from '../../data/blogPostsData';
 import { CourseThumbnailArt, resolveCoverTheme } from '../../components/courses/CourseCard';
 
-const getApiErrorMessage = (error: unknown): string | undefined => {
+const getApiErrorMessage = (error: unknown, lang: 'ar' | 'en'): string | undefined => {
   if (!axios.isAxiosError(error)) return undefined;
   const apiMessage = error.response?.data?.error;
   if (typeof apiMessage === 'string') return apiMessage;
-  if (!error.response) return 'Backend API is unreachable.';
+  if (!error.response) return lang === 'ar' ? 'تعذر الاتصال بالخادم.' : 'Backend API is unreachable.';
   return undefined;
 };
 
@@ -279,6 +279,15 @@ const CHART_DATA = [
   { month: 'Nov', revenue: 10240, enrollments: 690 },
 ];
 
+const CHART_MONTHS_AR: Record<string, string> = {
+  Jun: 'يونيو',
+  Jul: 'يوليو',
+  Aug: 'أغسطس',
+  Sep: 'سبتمبر',
+  Oct: 'أكتوبر',
+  Nov: 'نوفمبر',
+};
+
 const AccountAvatar: React.FC<{ account: Record<string, any>; size?: number }> = ({ account, size = 40 }) => {
   const name = account.profile?.displayName || account.email || '';
   const initials = (
@@ -313,6 +322,7 @@ const AccountAvatar: React.FC<{ account: Record<string, any>; size?: number }> =
 
 export const AdminDashboardPage: React.FC = () => {
   const { lang, t, showToast, logout } = usePlatform();
+  const dateLocale = lang === 'ar' ? 'ar-EG' : 'en-US';
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isDemoSession = sessionStorage.getItem('codly_access_token') === 'codly-demo-access-token';
@@ -357,13 +367,14 @@ export const AdminDashboardPage: React.FC = () => {
       titleEn: p.titleEn,
       titleAr: p.titleAr,
       publishedAt: p.publishedAt,
-      category: p.categoryLabelEn,
+      categoryLabelEn: p.categoryLabelEn,
+      categoryLabelAr: p.categoryLabelAr,
     }))
   );
   const [activityFeed, setActivityFeed] = useState([
-    { id: 'act-1', textEn: 'Nour Hassan submitted "Next.js & AI Agents Production Bootcamp" for review', textAr: 'قدمت نور حسن دورة "Next.js ووكلاء الذكاء الاصطناعي" للمراجعة', time: '14m ago' },
-    { id: 'act-2', textEn: 'Ahmed Mostafa applied for a new Student account', textAr: 'تقدم أحمد مصطفى بطلب حساب طالب جديد', time: '1h ago' },
-    { id: 'act-3', textEn: 'Coupon CODLY20 redeemed 12 times today', textAr: 'تم استخدام كوبون CODLY20 عدد 12 مرة اليوم', time: '3h ago' },
+    { id: 'act-1', textEn: 'Nour Hassan submitted "Next.js & AI Agents Production Bootcamp" for review', textAr: 'قدمت نور حسن دورة "Next.js ووكلاء الذكاء الاصطناعي" للمراجعة', timeEn: '14m ago', timeAr: 'منذ ١٤ دقيقة' },
+    { id: 'act-2', textEn: 'Ahmed Mostafa applied for a new Student account', textAr: 'تقدم أحمد مصطفى بطلب حساب طالب جديد', timeEn: '1h ago', timeAr: 'منذ ساعة' },
+    { id: 'act-3', textEn: 'Coupon CODLY20 redeemed 12 times today', textAr: 'تم استخدام كوبون CODLY20 عدد 12 مرة اليوم', timeEn: '3h ago', timeAr: 'منذ ٣ ساعات' },
   ]);
 
   // Filters & Form states
@@ -414,7 +425,7 @@ export const AdminDashboardPage: React.FC = () => {
   });
 
   const pushActivity = (textEn: string, textAr: string) => {
-    setActivityFeed((prev) => [{ id: `act-${Date.now()}`, textEn, textAr, time: t('Just now', 'الآن') }, ...prev.slice(0, 6)]);
+    setActivityFeed((prev) => [{ id: `act-${Date.now()}`, textEn, textAr, timeEn: 'Just now', timeAr: 'الآن' }, ...prev.slice(0, 6)]);
   };
 
   // Unified data sources (live DB if reachable, interactive demo state otherwise)
@@ -424,10 +435,10 @@ export const AdminDashboardPage: React.FC = () => {
   const couponsList: Record<string, any>[] = usingDemoData ? demoCoupons : overviewQuery.data?.coupons ?? demoCoupons;
   const blogList: Record<string, any>[] = usingDemoData ? demoBlogs : overviewQuery.data?.blogPosts ?? demoBlogs;
 
-  const displayActivities: Array<{ id: string; textEn: string; textAr: string; time: string }> = useMemo(() => {
+  const displayActivities: Array<{ id: string; textEn: string; textAr: string; timeEn: string; timeAr: string }> = useMemo(() => {
     if (!usingDemoData && overviewQuery.data?.auditLogs && overviewQuery.data.auditLogs.length > 0) {
       return overviewQuery.data.auditLogs.map((log: any) => {
-        const actorName = log.actor?.profile?.displayName || log.actor?.email || 'Platform User';
+        const actorName = log.actor?.profile?.displayName || log.actor?.email || t('Platform User', 'مستخدم المنصة');
         let textEn = `${actorName}: ${log.action}`;
         let textAr = `${actorName}: ${log.action}`;
         if (log.action === 'USER_REGISTERED') {
@@ -440,17 +451,18 @@ export const AdminDashboardPage: React.FC = () => {
           textEn = `${actorName} updated course review status`;
           textAr = `قام ${actorName} بتحديث حالة مراجعة الدورة`;
         }
-        const timeAgo = new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const timeAgo = new Date(log.createdAt).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
         return {
           id: log.id,
           textEn,
           textAr,
-          time: timeAgo,
+          timeEn: timeAgo,
+          timeAr: timeAgo,
         };
       });
     }
     return activityFeed;
-  }, [usingDemoData, overviewQuery.data?.auditLogs, activityFeed]);
+  }, [usingDemoData, overviewQuery.data?.auditLogs, activityFeed, dateLocale, t]);
 
   const pendingCoursesList = useMemo(
     () => coursesList.filter((c) => c.status === 'PENDING_APPROVAL'),
@@ -591,7 +603,7 @@ export const AdminDashboardPage: React.FC = () => {
       showToast(t('Account created successfully!', 'تم إنشاء الحساب بنجاح!'));
     },
     onError: (err) => {
-      showToast(getApiErrorMessage(err) ?? t('Could not create account.', 'تعذر إنشاء الحساب.'));
+      showToast(getApiErrorMessage(err, lang) ?? t('Could not create account.', 'تعذر إنشاء الحساب.'));
     },
   });
 
@@ -645,7 +657,8 @@ export const AdminDashboardPage: React.FC = () => {
             titleEn: blogForm.titleEn.trim(),
             titleAr: blogForm.titleAr.trim() || blogForm.titleEn.trim(),
             publishedAt: new Date().toISOString().slice(0, 10),
-            category: 'Engineering',
+            categoryLabelEn: 'Engineering',
+            categoryLabelAr: 'هندسة',
           },
           ...prev,
         ]);
@@ -708,6 +721,7 @@ export const AdminDashboardPage: React.FC = () => {
       navItems={navItems}
       activeTab={tab}
       onSelectTab={(id) => setTab(id as typeof tab)}
+      mainClassName="adm-dashboard"
     >
       {/* Executive Top Header */}
       <div className="adm-header">
@@ -720,7 +734,7 @@ export const AdminDashboardPage: React.FC = () => {
                 : t('Live Production Database Connected', 'متصل بقاعدة البيانات المباشرة')}
             </span>
           </div>
-          <h1>{t('CODLY Admin Command Center', 'مركز القيادة والإدارة — كودلي')}</h1>
+          <h1>{t('nat3lm Admin Dashboard', 'لوحة إدارة نتعلم')}</h1>
           <p>
             {t(
               'Monitor revenue, moderate courses, approve Instructors & Students, and manage promotions.',
@@ -866,7 +880,7 @@ export const AdminDashboardPage: React.FC = () => {
                       <div className="adm-bar-track">
                         <div className={`adm-bar-fill${pt.month === 'Nov' ? ' is-peak' : ''}`} style={{ height: `${pct}%` }} />
                       </div>
-                      <span className="adm-bar-label">{pt.month}</span>
+                      <span className="adm-bar-label">{lang === 'ar' ? CHART_MONTHS_AR[pt.month] : pt.month}</span>
                     </div>
                   );
                 })}
@@ -969,7 +983,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <div key={item.id} className="adm-activity-row">
                   <span className="adm-activity-dot" />
                   <span className="adm-activity-text">{lang === 'ar' ? item.textAr : item.textEn}</span>
-                  <span className="adm-activity-time">{item.time}</span>
+                  <span className="adm-activity-time">{lang === 'ar' ? item.timeAr : item.timeEn}</span>
                 </div>
               ))}
             </div>
@@ -1286,8 +1300,8 @@ export const AdminDashboardPage: React.FC = () => {
               style={{ display: 'grid', gap: '0.75rem', marginBottom: '1.35rem' }}
             >
               <div className="grid-2">
-                <input className="input" required placeholder="Code (e.g. SPRING25)" value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value })} />
-                <input className="input" type="number" min="5" max="90" required placeholder="Discount %" value={couponForm.discountValue} onChange={(e) => setCouponForm({ ...couponForm, discountValue: e.target.value })} />
+                <input className="input" required placeholder={t('Code (e.g. SPRING25)', 'الكود (مثال: SPRING25)')} value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value })} />
+                <input className="input" type="number" min="5" max="90" required placeholder={t('Discount %', 'نسبة الخصم %')} value={couponForm.discountValue} onChange={(e) => setCouponForm({ ...couponForm, discountValue: e.target.value })} />
               </div>
               <button type="submit" className="btn btn-primary">{t('Create & Activate Coupon', 'إنشاء وتفعيل الكوبون')}</button>
             </form>
@@ -1297,7 +1311,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <div key={cp.id} className="adm-cms-row">
                   <div>
                     <strong>{cp.code}</strong>
-                    <small>{cp.discountValue}% OFF · {cp.usedCount || 0}/{cp.maxUses || 200} {t('uses', 'استخدام')}</small>
+                    <small>{cp.discountValue}% {t('OFF', 'خصم')} · {cp.usedCount || 0}/{cp.maxUses || 200} {t('uses', 'استخدام')}</small>
                   </div>
                   <button
                     type="button"
@@ -1335,7 +1349,13 @@ export const AdminDashboardPage: React.FC = () => {
                 <div key={post.id} className="adm-cms-row">
                   <div>
                     <strong>{lang === 'ar' ? post.titleAr || post.titleEn : post.titleEn || post.titleAr}</strong>
-                    <small>{post.categoryLabelEn || post.category || 'Tech'} · {post.publishedAt ? new Date(post.publishedAt).toLocaleDateString() : 'Recent'}</small>
+                    <small>
+                      {(lang === 'ar'
+                        ? post.categoryLabelAr || post.categoryLabelEn || post.category || t('Tech', 'تقنية')
+                        : post.categoryLabelEn || post.category || t('Tech', 'Tech'))}
+                      {' · '}
+                      {post.publishedAt ? new Date(post.publishedAt).toLocaleDateString(dateLocale) : t('Recent', 'حديثاً')}
+                    </small>
                   </div>
                   <Link to="/blog" className="btn btn-outline adm-btn-xs">{t('View', 'عرض')}</Link>
                 </div>
@@ -1399,7 +1419,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <div>
                       <strong>{lang === 'ar' ? b.messageAr : b.messageEn}</strong>
                       <small>
-                        {new Date(b.startsAt).toLocaleDateString()} → {new Date(b.endsAt).toLocaleDateString()}
+                        {new Date(b.startsAt).toLocaleDateString(dateLocale)} → {new Date(b.endsAt).toLocaleDateString(dateLocale)}
                         {b.promoPrice !== null ? ` · ${b.currency} ${b.promoPrice}` : ''}
                       </small>
                     </div>
@@ -1648,10 +1668,10 @@ export const AdminDashboardPage: React.FC = () => {
                       showToast(t('CRM status updated', 'تم تحديث حالة العميل'));
                     }}
                   >
-                    <option value="NEW">NEW</option>
-                    <option value="CONTACTED">CONTACTED</option>
-                    <option value="QUALIFIED">QUALIFIED</option>
-                    <option value="CONVERTED">CONVERTED</option>
+                    <option value="NEW">{t('New', 'جديد')}</option>
+                    <option value="CONTACTED">{t('Contacted', 'تم التواصل')}</option>
+                    <option value="QUALIFIED">{t('Qualified', 'مؤهل')}</option>
+                    <option value="CONVERTED">{t('Converted', 'تم التحويل')}</option>
                   </select>
                 </div>
               ))}
@@ -1755,21 +1775,21 @@ export const AdminDashboardPage: React.FC = () => {
                 </thead>
                 <tbody>
                   <tr>
-                    <td><strong>SUPER_ADMIN / ADMIN</strong></td>
+                    <td><strong>{t('SUPER_ADMIN / ADMIN', 'مدير عام / مدير')}</strong></td>
                     <td>{t('Full Moderation & Categories', 'تحكم كامل')}</td>
                     <td>{t('Full Oversight', 'مراقبة كاملة')}</td>
                     <td>{t('Issue, Revoke & Rules', 'إصدار وإلغاء وضبط الشروط')}</td>
                     <td>{t('Full Platform & Privacy Control', 'تحكم كامل بالمنصة والنسخ الاحتياطي')}</td>
                   </tr>
                   <tr>
-                    <td><strong>INSTRUCTOR</strong></td>
+                    <td><strong>{t('INSTRUCTOR', 'مدرب')}</strong></td>
                     <td>{t('Create Courses, Videos & PDFs', 'إنشاء الدورات ورفع الملفات')}</td>
                     <td>{t('Grade, Quizzes & Attendance', 'التصحيح والاختبارات والحضور')}</td>
                     <td>{t('Auto-issued on Rules', 'إصدار تلقائي حسب الشروط')}</td>
                     <td>{t('Course Revenue Analytics', 'تقارير أداء الدورات')}</td>
                   </tr>
                   <tr>
-                    <td><strong>STUDENT</strong></td>
+                    <td><strong>{t('STUDENT', 'طالب')}</strong></td>
                     <td>{t('Protected Video & PDF Access', 'مشاهدة محمية وتحميل الملفات')}</td>
                     <td>{t('Submit Work & Take Exams', 'تسليم الواجبات والاختبارات')}</td>
                     <td>{t('Download & QR Verify', 'تحميل والتحقق بالـ QR')}</td>

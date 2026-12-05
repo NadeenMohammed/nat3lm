@@ -170,6 +170,9 @@ export const CheckoutPage: React.FC = () => {
   const [authPassword, setAuthPassword] = useState('');
   const [authFirstName, setAuthFirstName] = useState('');
   const [authLastName, setAuthLastName] = useState('');
+  const [authGrade, setAuthGrade] = useState('');
+  const [authSchoolName, setAuthSchoolName] = useState('');
+  const [authParentPhone, setAuthParentPhone] = useState('');
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
@@ -246,6 +249,10 @@ export const CheckoutPage: React.FC = () => {
           email: authEmail.trim(),
           password: authPassword,
           role: 'STUDENT',
+          stage: authGrade.includes('Preparatory') ? 'PREPARATORY' : 'SECONDARY',
+          grade: authGrade,
+          schoolName: authSchoolName.trim(),
+          parentPhone: authParentPhone.trim(),
         });
         setBillingName(`${result.user.profile?.firstName || ''} ${result.user.profile?.lastName || ''}`.trim() || result.user.email);
         showToast(t('Account created! Ready to activate your plan.', 'تم إنشاء حسابك! يمكنك تفعيل الباقة الآن.'));
@@ -529,6 +536,7 @@ export const CheckoutPage: React.FC = () => {
                             <input
                               className="checkout-input"
                               required
+                              minLength={2}
                               placeholder={t('e.g. Ziad', 'مثال: زياد')}
                               value={authFirstName}
                               onChange={(e) => setAuthFirstName(e.target.value)}
@@ -539,12 +547,62 @@ export const CheckoutPage: React.FC = () => {
                             <input
                               className="checkout-input"
                               required
+                              minLength={2}
                               placeholder={t('e.g. Mahmoud', 'مثال: محمود')}
                               value={authLastName}
                               onChange={(e) => setAuthLastName(e.target.value)}
                             />
                           </div>
                         </div>
+                      )}
+
+                      {authMode === 'register' && (
+                        <>
+                          <div className="checkout-field-row">
+                            <div className="checkout-field">
+                              <label>{t('Educational Stage', 'المرحلة الدراسية')}</label>
+                              <select
+                                className="checkout-input"
+                                required
+                                value={authGrade}
+                                onChange={(e) => setAuthGrade(e.target.value)}
+                              >
+                                <option value="" disabled>{t('Select your grade', 'اختر صفك الدراسي')}</option>
+                                <option value="1st Preparatory">{t('1st Preparatory', 'الأول الإعدادي')}</option>
+                                <option value="2nd Preparatory">{t('2nd Preparatory', 'الثاني الإعدادي')}</option>
+                                <option value="3rd Preparatory">{t('3rd Preparatory', 'الثالث الإعدادي')}</option>
+                                <option value="1st Secondary">{t('1st Secondary', 'الأول الثانوي')}</option>
+                                <option value="2nd Secondary">{t('2nd Secondary', 'الثاني الثانوي')}</option>
+                                <option value="3rd Secondary">{t('3rd Secondary', 'الثالث الثانوي')}</option>
+                              </select>
+                            </div>
+                            <div className="checkout-field">
+                              <label>{t('School Name', 'اسم المدرسة')}</label>
+                              <input
+                                className="checkout-input"
+                                required
+                                value={authSchoolName}
+                                onChange={(e) => setAuthSchoolName(e.target.value)}
+                              />
+                            </div>
+                          </div>
+                          <div className="checkout-field-row">
+                            <div className="checkout-field">
+                              <label>{t("Parent's Phone Number", 'رقم هاتف ولي الأمر')}</label>
+                              <input
+                                type="tel"
+                                inputMode="tel"
+                                className="checkout-input"
+                                required
+                                minLength={8}
+                                maxLength={20}
+                                placeholder="01xxxxxxxxx"
+                                value={authParentPhone}
+                                onChange={(e) => setAuthParentPhone(e.target.value)}
+                              />
+                            </div>
+                          </div>
+                        </>
                       )}
 
                       <div className="checkout-field-row">
@@ -564,7 +622,7 @@ export const CheckoutPage: React.FC = () => {
                             type="password"
                             className="checkout-input"
                             required
-                            minLength={6}
+                            minLength={8}
                             value={authPassword}
                             onChange={(e) => setAuthPassword(e.target.value)}
                           />

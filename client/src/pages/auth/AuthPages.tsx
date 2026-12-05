@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Lock,
   Mail,
+  Phone,
   Presentation,
   School,
   ShieldCheck,
@@ -331,8 +332,9 @@ export const RegisterPage: React.FC = () => {
     email: '',
     password: '',
     role: 'STUDENT' as 'STUDENT' | 'INSTRUCTOR',
-    stage: 'SECONDARY' as 'PREPARATORY' | 'SECONDARY',
+    grade: '',
     schoolName: '',
+    parentPhone: '',
     subjectName: '',
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -360,7 +362,12 @@ export const RegisterPage: React.FC = () => {
         password: form.password,
         role: form.role,
         ...(form.role === 'STUDENT'
-          ? { stage: form.stage, schoolName: form.schoolName.trim() }
+          ? {
+              stage: form.grade.includes('Preparatory') ? 'PREPARATORY' : 'SECONDARY',
+              grade: form.grade,
+              schoolName: form.schoolName.trim(),
+              parentPhone: form.parentPhone.trim(),
+            }
           : { subjectName: form.subjectName.trim(), schoolName: form.schoolName.trim() }),
       });
       if (result.pendingApproval) {
@@ -539,6 +546,7 @@ export const RegisterPage: React.FC = () => {
 
           {/* Role-Specific Fields */}
           {form.role === 'STUDENT' ? (
+            <>
             <div className="auth-name-row">
               <div className="auth-field">
                 <label htmlFor="reg-stage" style={{ fontWeight: 700, color: '#20243A' }}>
@@ -548,8 +556,9 @@ export const RegisterPage: React.FC = () => {
                   <GraduationCap size={16} className="auth-input-icon" aria-hidden="true" />
                   <select
                     id="reg-stage"
-                    value={form.stage}
-                    onChange={(e) => setForm({ ...form, stage: e.target.value as 'PREPARATORY' | 'SECONDARY' })}
+                    required
+                    value={form.grade}
+                    onChange={(e) => setForm({ ...form, grade: e.target.value })}
                     style={{
                       width: '100%',
                       border: 'none',
@@ -562,8 +571,13 @@ export const RegisterPage: React.FC = () => {
                       outline: 'none',
                     }}
                   >
-                    <option value="PREPARATORY">{t('Preparatory', 'إعدادي')}</option>
-                    <option value="SECONDARY">{t('Secondary', 'ثانوي')}</option>
+                    <option value="" disabled>{t('Select your grade', 'اختر صفك الدراسي')}</option>
+                    <option value="1st Preparatory">{t('1st Preparatory', 'الأول الإعدادي')}</option>
+                    <option value="2nd Preparatory">{t('2nd Preparatory', 'الثاني الإعدادي')}</option>
+                    <option value="3rd Preparatory">{t('3rd Preparatory', 'الثالث الإعدادي')}</option>
+                    <option value="1st Secondary">{t('1st Secondary', 'الأول الثانوي')}</option>
+                    <option value="2nd Secondary">{t('2nd Secondary', 'الثاني الثانوي')}</option>
+                    <option value="3rd Secondary">{t('3rd Secondary', 'الثالث الثانوي')}</option>
                   </select>
                 </div>
               </div>
@@ -584,6 +598,27 @@ export const RegisterPage: React.FC = () => {
                 </div>
               </div>
             </div>
+            <div className="auth-field">
+              <label htmlFor="reg-parent-phone" style={{ fontWeight: 700, color: '#20243A' }}>
+                {t("Parent's Phone Number", 'رقم هاتف ولي الأمر')}
+              </label>
+              <div className="auth-input-wrap">
+                <Phone size={16} className="auth-input-icon" aria-hidden="true" />
+                <input
+                  id="reg-parent-phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel-national"
+                  required
+                  minLength={8}
+                  maxLength={20}
+                  placeholder="01xxxxxxxxx"
+                  value={form.parentPhone}
+                  onChange={(e) => setForm({ ...form, parentPhone: e.target.value })}
+                />
+              </div>
+            </div>
+            </>
           ) : (
             <div className="auth-name-row">
               <div className="auth-field">

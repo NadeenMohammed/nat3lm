@@ -68,6 +68,15 @@ function verifyTotp(secret: string, code: string): boolean {
   return [-1, 0, 1].some((offset) => generateTotp(secret, offset) === trimmed);
 }
 
+const STUDENT_GRADE_OPTIONS = [
+  '1st Preparatory',
+  '2nd Preparatory',
+  '3rd Preparatory',
+  '1st Secondary',
+  '2nd Secondary',
+  '3rd Secondary',
+] as const;
+
 const registerSchema = z.object({
   firstName: z.string().min(2),
   lastName: z.string().min(2),
@@ -76,8 +85,50 @@ const registerSchema = z.object({
   role: z.enum(['STUDENT', 'INSTRUCTOR', 'PARENT']).default('STUDENT'),
   preferredLanguage: z.enum(['en', 'ar']).default('ar'),
   stage: z.enum(['PREPARATORY', 'SECONDARY']).optional(),
+  grade: z.enum(STUDENT_GRADE_OPTIONS).optional(),
   schoolName: z.string().trim().max(160).optional(),
   subjectName: z.string().trim().max(120).optional(),
+  parentPhone: z.string().trim().min(8).max(20).regex(/^\+?[0-9][0-9\s()-]*$/).optional(),
+}).superRefine((data, ctx) => {
+  const requireValue = (value: string | undefined, field: string, message: string) => {
+    if (!value?.trim()) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message });
+    }
+  };
+
+  if (data.role === 'STUDENT') {
+    requireValue(data.stage, 'stage', 'Educational stage is required');
+    requireValue(data.grade, 'grade', 'Grade is required');
+    requireValue(data.schoolName, 'schoolName', 'School name is required');
+    requireValue(data.parentPhone, 'parentPhone', 'Parent phone number is required');
+
+    if (data.grade && data.stage) {
+      const expectedStage = data.grade.includes('Preparatory') ? 'PREPARATORY' : 'SECONDARY';
+      if (data.stage !== expectedStage) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['stage'],
+          message: 'Educational stage must match the selected grade',
+        });
+      }
+    }
+
+    if (data.parentPhone) {
+      const digitCount = data.parentPhone.replace(/\D/g, '').length;
+      if (digitCount < 8 || digitCount > 15) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['parentPhone'],
+          message: 'Enter a valid phone number',
+        });
+      }
+    }
+  }
+
+  if (data.role === 'INSTRUCTOR') {
+    requireValue(data.schoolName, 'schoolName', 'School name is required');
+    requireValue(data.subjectName, 'subjectName', 'Subject taught is required');
+  }
 });
 
 authRouter.post('/register', async (req, res, next) => {
@@ -85,7 +136,19 @@ authRouter.post('/register', async (req, res, next) => {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
 
-    const { firstName, lastName, email, password, role, preferredLanguage, stage, schoolName, subjectName } = parsed.data;
+    const {
+      firstName,
+      lastName,
+      email,
+      password,
+      role,
+      preferredLanguage,
+      stage,
+      grade,
+      schoolName,
+      subjectName,
+      parentPhone,
+    } = parsed.data;
     const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
     if (existing) return res.status(409).json({ error: 'Email already registered' });
 
@@ -104,7 +167,17 @@ authRouter.post('/register', async (req, res, next) => {
           approvalStatus: role === 'PARENT' ? 'APPROVED' : 'PENDING',
           preferredLanguage,
           emailVerifiedAt: new Date(),
-          profile: { create: { firstName, lastName, displayName: `${firstName} ${lastName}`, ...(bioSummary ? { bio: bioSummary } : {}) } },
+          profile: {
+            create: {
+              firstName,
+              lastName,
+              displayName: `${firstName} ${lastName}`,
+              ...(bioSummary ? { bio: bioSummary } : {}),
+              ...(schoolName ? { schoolName } : {}),
+              ...(role === 'STUDENT' && grade ? { grade } : {}),
+              ...(role === 'STUDENT' && parentPhone ? { parentPhone } : {}),
+            },
+          },
           notificationPref: { create: {} },
           ...(role === 'INSTRUCTOR'
             ? {
