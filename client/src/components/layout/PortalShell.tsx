@@ -1,6 +1,6 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { HelpCircle, Sparkles } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { HelpCircle, LogOut, Sparkles } from 'lucide-react';
 import { usePlatform } from '../../context/PlatformContext';
 
 export interface NavItem {
@@ -28,7 +28,8 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   onSelectTab,
   children,
 }) => {
-  const { user, lang, t } = usePlatform();
+  const { user, lang, t, logout } = usePlatform();
+  const navigate = useNavigate();
 
   return (
     <div className="portal-shell">
@@ -121,6 +122,32 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             {t('Open Help Center', 'مركز المساعدة')}
           </Link>
         </div>
+
+        <button
+          type="button"
+          onClick={async () => {
+            await logout();
+            navigate('/login');
+          }}
+          style={{
+            marginTop: '0.85rem',
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.5rem',
+            padding: '0.65rem 0.9rem',
+            borderRadius: '12px',
+            border: '1px solid rgba(239, 68, 68, 0.35)',
+            background: 'rgba(239, 68, 68, 0.12)',
+            color: '#FCA5A5',
+            fontWeight: 700,
+            fontSize: '0.86rem',
+            cursor: 'pointer',
+          }}
+        >
+          <LogOut size={16} /> {t('Log out', 'تسجيل الخروج')}
+        </button>
       </aside>
 
       <div className="portal-main">{children}</div>

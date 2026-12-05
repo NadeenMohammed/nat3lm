@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -18,6 +18,7 @@ import {
   Headphones,
   LayoutDashboard,
   Lock,
+  LogOut,
   Mail,
   MessageSquare,
   Presentation,
@@ -311,7 +312,8 @@ const AccountAvatar: React.FC<{ account: Record<string, any>; size?: number }> =
 };
 
 export const AdminDashboardPage: React.FC = () => {
-  const { lang, t, showToast } = usePlatform();
+  const { lang, t, showToast, logout } = usePlatform();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isDemoSession = sessionStorage.getItem('codly_access_token') === 'codly-demo-access-token';
 
@@ -754,6 +756,16 @@ export const AdminDashboardPage: React.FC = () => {
             }}
           >
             <UserPlus size={16} /> {t('Add Account', 'إضافة حساب')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={async () => {
+              await logout();
+              navigate('/login');
+            }}
+          >
+            <LogOut size={16} /> {t('Log out', 'تسجيل الخروج')}
           </button>
         </div>
       </div>
