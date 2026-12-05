@@ -213,11 +213,15 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
           code: err.code,
         });
       case 'P2021':
-      case 'P2022':
+      case 'P2022': {
+        const metaInfo = (err.meta as { table?: string; column?: string } | undefined)?.table ||
+          (err.meta as { table?: string; column?: string } | undefined)?.column ||
+          '';
         return res.status(503).json({
-          error: `Database schema mismatch (${err.code}). Run prisma db push on your database.`,
+          error: `Database schema mismatch (${err.code}${metaInfo ? `: ${metaInfo}` : ''}). Run prisma db push on your database.`,
           code: err.code,
         });
+      }
       default:
         return res.status(400).json({
           error: `Database request error (${err.code}). Please verify your input.`,
