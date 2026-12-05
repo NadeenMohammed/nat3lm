@@ -105,7 +105,7 @@ const INITIAL_DEMO_COURSES: Record<string, any>[] = [
 const INITIAL_DEMO_INSTRUCTORS: AdminPerson[] = [
   {
     id: 'inst-1',
-    email: 'instructor@codly.io',
+    email: 'instructor@nat3lm.com',
     role: 'INSTRUCTOR',
     status: 'ACTIVE',
     approvalStatus: 'APPROVED',
@@ -131,7 +131,7 @@ const INITIAL_DEMO_INSTRUCTORS: AdminPerson[] = [
   },
   {
     id: 'inst-2',
-    email: 'nadia.mansour@codly.io',
+    email: 'nadia.mansour@nat3lm.com',
     role: 'INSTRUCTOR',
     status: 'ACTIVE',
     approvalStatus: 'APPROVED',
@@ -156,7 +156,7 @@ const INITIAL_DEMO_INSTRUCTORS: AdminPerson[] = [
   },
   {
     id: 'inst-3',
-    email: 'tarek.hassan@codly.io',
+    email: 'tarek.hassan@nat3lm.com',
     role: 'INSTRUCTOR',
     status: 'ACTIVE',
     approvalStatus: 'APPROVED',
@@ -202,7 +202,7 @@ const INITIAL_DEMO_INSTRUCTORS: AdminPerson[] = [
 const INITIAL_DEMO_STUDENTS: AdminPerson[] = [
   {
     id: 'stu-1',
-    email: 'student@codly.io',
+    email: 'student@nat3lm.com',
     role: 'STUDENT',
     status: 'ACTIVE',
     approvalStatus: 'APPROVED',

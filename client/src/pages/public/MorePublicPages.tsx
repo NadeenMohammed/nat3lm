@@ -632,8 +632,8 @@ export const ContactAndHelpPage: React.FC = () => {
     {
       qEn: 'I lost my password or cannot access my student account. What should I do?',
       qAr: 'فقدت كلمة المرور أو أواجه صعوبة في تسجيل الدخول، ماذا أفعل؟',
-      aEn: 'You can use our automated Reset Password portal, or email support@codly.io with your registered email for an instant one-time login recovery link.',
-      aAr: 'يمكنك استخدام رابط "نسيت كلمة المرور" لاستعادة كلمة المرور فوراً، أو مراسلة support@codly.io من بريدك المسجل لإرسال رابط دخول آمن فوري.',
+      aEn: 'You can use our automated Reset Password portal, or email support@nat3lm.com with your registered email for an instant one-time login recovery link.',
+      aAr: 'يمكنك استخدام رابط "نسيت كلمة المرور" لاستعادة كلمة المرور فوراً، أو مراسلة support@nat3lm.com من بريدك المسجل لإرسال رابط دخول آمن فوري.',
     },
     {
       qEn: 'Can I get an official tax invoice or company receipt for my employer?',
@@ -680,22 +680,22 @@ export const ContactAndHelpPage: React.FC = () => {
             </span>
           </div>
 
-          <a href="mailto:support@codly.io" className="contact-channel-card">
+          <a href="mailto:support@nat3lm.com" className="contact-channel-card">
             <div className="contact-channel-icon is-mail">
               <Mail size={22} />
             </div>
             <h3>{t('Email Support', 'الدعم عبر البريد')}</h3>
             <p>{t('Direct inbox for student support, bug reports, and certificate verification.', 'مكتب الدعم المباشر لاستفسارات الطلاب والشهادات والمساعدة التقنية.')}</p>
-            <span className="contact-channel-link">support@codly.io →</span>
+            <span className="contact-channel-link">support@nat3lm.com →</span>
           </a>
 
-          <a href="mailto:partners@codly.io" className="contact-channel-card">
+          <a href="mailto:partners@nat3lm.com" className="contact-channel-card">
             <div className="contact-channel-icon is-biz">
               <Building2 size={22} />
             </div>
             <h3>{t('Enterprise & Partners', 'الشركات والشركاء')}</h3>
             <p>{t('Custom corporate training solutions, university accreditations, and bulk seats.', 'حلول تدريب الشركات، شراكات الجامعات، والاشتراكات المؤسسية.')}</p>
-            <span className="contact-channel-link">partners@codly.io →</span>
+            <span className="contact-channel-link">partners@nat3lm.com →</span>
           </a>
 
           <div className="contact-channel-card">

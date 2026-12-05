@@ -140,7 +140,7 @@ export const InstructorDashboardPage: React.FC = () => {
   });
 
   const isDemoInstructor =
-    user?.email === 'instructor@codly.io' &&
+    user?.email === 'instructor@nat3lm.com' &&
     sessionStorage.getItem('codly_access_token') === 'codly-demo-access-token';
   const dashboardCourses = data?.courses?.length
     ? data.courses

@@ -44,7 +44,7 @@ export const ParentDashboardPage: React.FC = () => {
             className="input"
             type="email"
             required
-            placeholder="student@codly.io"
+            placeholder="student@nat3lm.com"
             value={studentEmail}
             onChange={(e) => setStudentEmail(e.target.value)}
           />

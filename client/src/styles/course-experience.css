@@ -287,6 +287,24 @@
   min-width: 0;
 }
 
+.nat-player-video-embed {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+
+.nat-player-note-form {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 0.85rem;
+}
+
+.nat-player-note-form .input {
+  flex: 1;
+  min-width: 0;
+}
+
 @media (max-width: 640px) {
   .nat-player-stage {
     padding: 1rem 1rem 2.5rem;
@@ -466,5 +484,96 @@
 @media (max-width: 960px) {
   .nat-analytics-row {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1180px) {
+  .nat-content-rail {
+    position: static;
+    top: auto;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 860px) {
+  .nat-buy-card {
+    position: static;
+    top: auto;
+  }
+
+  .nat-course-shell {
+    padding-top: 1rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .nat-course-grid-3 {
+    gap: 1rem;
+  }
+
+  .nat-tabs-bar {
+    gap: 1rem;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    overscroll-behavior-inline: contain;
+  }
+
+  .nat-tabs-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nat-stat-box {
+    min-width: 0;
+    padding: 0.75rem;
+  }
+
+  .nat-stat-box strong {
+    overflow-wrap: anywhere;
+  }
+
+  .nat-buy-card {
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 820px) {
+  .nat-player-shell {
+    gap: 1rem;
+    padding: 0.75rem;
+  }
+
+  .nat-player-stage {
+    order: 1;
+    padding: 0.25rem 0.25rem 2rem;
+  }
+
+  .nat-lesson-nav {
+    order: 0;
+    position: static;
+    top: auto;
+    max-height: 42vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border, #E5E8F0);
+    border-radius: 16px;
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .nat-player-stage .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+  }
+
+  .nat-player-note-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.55rem;
+  }
+
+  .nat-player-note-form .btn {
+    width: 100%;
   }
 }

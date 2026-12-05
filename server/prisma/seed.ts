@@ -18,13 +18,13 @@ async function main() {
     lastName: string;
     lang?: string;
   }> = [
-    { email: 'superadmin@codly.io', role: 'SUPER_ADMIN', firstName: 'Tariq', lastName: 'Al-Mansoor' },
-    { email: 'admin@codly.io', role: 'ADMIN', firstName: 'Nadia', lastName: 'Hassan' },
-    { email: 'instructor@codly.io', role: 'INSTRUCTOR', firstName: 'Omar', lastName: 'Khaled' },
-    { email: 'ta@codly.io', role: 'TEACHING_ASSISTANT', firstName: 'Salma', lastName: 'Youssef' },
-    { email: 'student@codly.io', role: 'STUDENT', firstName: 'Ziad', lastName: 'Mahmoud' },
-    { email: 'parent@codly.io', role: 'PARENT', firstName: 'Mahmoud', lastName: 'Ibrahim' },
-    { email: 'support@codly.io', role: 'SUPPORT_AGENT', firstName: 'Lina', lastName: 'Adel' },
+    { email: 'superadmin@nat3lm.com', role: 'SUPER_ADMIN', firstName: 'Tariq', lastName: 'Al-Mansoor' },
+    { email: 'admin@nat3lm.com', role: 'ADMIN', firstName: 'Nadia', lastName: 'Hassan' },
+    { email: 'instructor@nat3lm.com', role: 'INSTRUCTOR', firstName: 'Omar', lastName: 'Khaled' },
+    { email: 'ta@nat3lm.com', role: 'TEACHING_ASSISTANT', firstName: 'Salma', lastName: 'Youssef' },
+    { email: 'student@nat3lm.com', role: 'STUDENT', firstName: 'Ziad', lastName: 'Mahmoud' },
+    { email: 'parent@nat3lm.com', role: 'PARENT', firstName: 'Mahmoud', lastName: 'Ibrahim' },
+    { email: 'support@nat3lm.com', role: 'SUPPORT_AGENT', firstName: 'Lina', lastName: 'Adel' },
   ];
 
   const users: Record<string, { id: string; email: string }> = {};

@@ -166,7 +166,7 @@ export const CheckoutPage: React.FC = () => {
 
   // Guest Inline Auth state
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [authEmail, setAuthEmail] = useState('student@codly.io');
+  const [authEmail, setAuthEmail] = useState('student@nat3lm.com');
   const [authPassword, setAuthPassword] = useState('');
   const [authFirstName, setAuthFirstName] = useState('');
   const [authLastName, setAuthLastName] = useState('');

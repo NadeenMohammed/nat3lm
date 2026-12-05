@@ -50,7 +50,7 @@ const QUICK_ROLES: Array<{
     labelAr: 'طالب',
     descEn: 'Learn & earn certificates',
     descAr: 'تعلّم واحصل على الشهادات',
-    email: 'student@codly.io',
+    email: 'student@nat3lm.com',
     icon: <GraduationCap size={18} />,
   },
   {
@@ -59,7 +59,7 @@ const QUICK_ROLES: Array<{
     labelAr: 'مدرب',
     descEn: 'Teach & mentor learners',
     descAr: 'درّس وأرشد المتعلمين',
-    email: 'instructor@codly.io',
+    email: 'instructor@nat3lm.com',
     icon: <Presentation size={18} />,
   },
   {
@@ -68,7 +68,7 @@ const QUICK_ROLES: Array<{
     labelAr: 'إدارة',
     descEn: 'Manage platform & catalog',
     descAr: 'إدارة المنصة والمناهج',
-    email: 'admin@codly.io',
+    email: 'admin@nat3lm.com',
     icon: <ShieldCheck size={18} />,
   },
 ];

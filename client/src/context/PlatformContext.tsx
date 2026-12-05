@@ -127,7 +127,7 @@ function readDemoUser(): PlatformUser | null {
   const role = (sessionStorage.getItem('codly_demo_role') as RoleType) || 'STUDENT';
   return {
     id: `demo-${role.toLowerCase()}`,
-    email: role === 'INSTRUCTOR' ? 'instructor@codly.io' : 'student@codly.io',
+    email: role === 'INSTRUCTOR' ? 'instructor@nat3lm.com' : 'student@nat3lm.com',
     role,
     preferredLanguage: 'en',
     preferredTheme: 'light',

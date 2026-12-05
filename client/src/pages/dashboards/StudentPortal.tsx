@@ -1343,7 +1343,7 @@ export const CoursePlayerPage: React.FC = () => {
                     <iframe
                       title={activeLesson.titleEn || 'Lesson Video'}
                       src={`https://www.youtube.com/embed/${ytMatch[1]}`}
-                      style={{ width: '100%', height: '420px', border: 'none', display: 'block' }}
+                      className="nat-player-video-embed"
                       allowFullScreen
                     />
                   ) : (
@@ -1421,7 +1421,7 @@ export const CoursePlayerPage: React.FC = () => {
 
             {playerTab === 'notes' && (
               <div>
-                <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '0.85rem' }}>
+                <div className="nat-player-note-form">
                   <input
                     className="input"
                     placeholder={t('Write a note for this lesson...', 'اكتب ملاحظة لهذا الدرس...')}

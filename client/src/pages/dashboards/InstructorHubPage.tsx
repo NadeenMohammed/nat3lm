@@ -568,8 +568,8 @@ export const InstructorHubPage: React.FC<{ initialSection?: string }> = ({ initi
     onError: (err: any) => {
       if (err?.response?.status === 401 || err?.response?.data?.error?.includes('Authentication')) {
         const msg = t(
-          'Authentication required: Please log in with your Instructor account (instructor@codly.io or your registered instructor account) to submit courses.',
-          'تسجيل الدخول مطلوب: يرجى تسجيل الدخول بحساب المدرب (مثل instructor@codly.io أو حسابك المسجل) لإرسال الدورة.'
+          'Authentication required: Please log in with your Instructor account (instructor@nat3lm.com or your registered instructor account) to submit courses.',
+          'تسجيل الدخول مطلوب: يرجى تسجيل الدخول بحساب المدرب (مثل instructor@nat3lm.com أو حسابك المسجل) لإرسال الدورة.'
         );
         setFormError(msg);
         showToast(msg);

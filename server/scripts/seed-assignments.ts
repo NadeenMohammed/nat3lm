@@ -4,8 +4,8 @@ const prisma = new PrismaClient();
 
 async function run() {
   const course = await prisma.course.findFirst({ where: { slug: 'full-stack-typescript-mastery' } });
-  const student = await prisma.user.findFirst({ where: { email: 'student@codly.io' } });
-  const instructor = await prisma.user.findFirst({ where: { email: 'instructor@codly.io' } });
+  const student = await prisma.user.findFirst({ where: { email: 'student@nat3lm.com' } });
+  const instructor = await prisma.user.findFirst({ where: { email: 'instructor@nat3lm.com' } });
 
   if (!course || !student || !instructor) {
     console.log('Course or user not found');
