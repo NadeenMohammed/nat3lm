@@ -892,9 +892,9 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({ initia
 
                 <hr className="ps-divider" />
 
-                {/* Saudi PDPL Personal Data Export */}
+                {/* Personal Data Export */}
                 <div className="ps-section">
-                  <label className="ps-label">{t('Saudi PDPL Data Portability:', 'تصدير البيانات الشخصية (نظام PDPL السعودي):')}</label>
+                  <label className="ps-label">{t('Personal Data Portability:', 'تصدير البيانات الشخصية:')}</label>
                   <button
                     type="button"
                     className="btn btn-outline"
@@ -904,13 +904,13 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({ initia
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
                       a.href = url;
-                      a.download = `codly-pdpl-data-${new Date().toISOString().slice(0, 10)}.json`;
+                      a.download = `nat3lm-personal-data-${new Date().toISOString().slice(0, 10)}.json`;
                       a.click();
                       URL.revokeObjectURL(url);
-                      showToast(t('PDPL personal data exported!', 'تم تصدير بياناتك الشخصية وفق نظام PDPL!'));
+                      showToast(t('Personal data exported!', 'تم تصدير بياناتك الشخصية بنجاح!'));
                     }}
                   >
-                    {t('Download My Personal Data (PDPL JSON)', 'تحميل بياناتي الشخصية (PDPL)')}
+                    {t('Download My Personal Data (JSON)', 'تحميل بياناتي الشخصية (JSON)')}
                   </button>
                 </div>
               </form>

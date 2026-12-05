@@ -101,3 +101,42 @@ export const requireParentAccess = async (req: Request, res: Response, next: Nex
   }
   next();
 };
+
+export const requirePermissions = (...requiredCodes: string[]) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+    if (req.user.role === RoleType.SUPER_ADMIN) return next();
+
+    const rolePermissions = await prisma.rolePermission.findMany({
+      where: { role: req.user.role },
+      include: { permission: { select: { code: true } } },
+    });
+    const granted = new Set(rolePermissions.map((rp) => rp.permission.code));
+    const hasAll = requiredCodes.every((code) => granted.has(code));
+    if (!hasAll) {
+      return res.status(403).json({ error: 'Missing required permission' });
+    }
+    next();
+  };
+};
+
+export const requireAcademyAccess = async (req: Request, res: Response, next: NextFunction) => {
+  if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+  const academyId = String(req.params.academyId || req.body?.academyId || '').trim();
+  if (!academyId) return res.status(400).json({ error: 'Academy ID is required' });
+
+  if (req.user.role === RoleType.SUPER_ADMIN || req.user.role === RoleType.ADMIN) {
+    return next();
+  }
+
+  const academy = await prisma.academy.findUnique({
+    where: { id: academyId },
+    include: { members: { where: { userId: req.user.id } } },
+  });
+  if (!academy) return res.status(404).json({ error: 'Academy not found' });
+
+  if (academy.ownerId !== req.user.id && academy.members.length === 0) {
+    return res.status(403).json({ error: 'You do not have access to this academy' });
+  }
+  next();
+};

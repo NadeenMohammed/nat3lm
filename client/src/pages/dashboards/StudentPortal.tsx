@@ -13,6 +13,7 @@ import {
   Download,
   FileText,
   Heart,
+  Lock,
   MessageSquare,
   Play,
   Send,
@@ -23,8 +24,10 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../../lib/api';
-import { usePlatform } from '../../context/PlatformContext';
-import { fallbackCategories, fallbackCourses } from '../../data/catalogFallback';
+import { getDashboardPathForRole, usePlatform } from '../../context/PlatformContext';
+import { Nat3lmLogo } from '../../components/common/Nat3lmLogo';
+import { fallbackCategories, fallbackCourses, subjectsByGrade } from '../../data/catalogFallback';
+import { extractTermFromTitle, getActiveSchoolTerm, stripTermPrefix } from '../../data/curriculumStructure';
 import { CourseCard, CourseThumbnailArt, getCourseMetadata } from '../../components/courses/CourseCard';
 import { QrCodeSvg } from '../../components/common/QrCodeSvg';
 
@@ -187,7 +190,7 @@ const CourseCarouselRail: React.FC<CourseCarouselRailProps> = ({
 };
 
 export const StudentDashboardPage: React.FC = () => {
-  const { user, lang, t, showToast, refreshUser, updateLocalProfile, openDirectChat } = usePlatform();
+  const { user, lang, setLang, theme, setTheme, t, showToast, refreshUser, updateLocalProfile, openDirectChat, logout } = usePlatform();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
@@ -216,6 +219,11 @@ export const StudentDashboardPage: React.FC = () => {
     bio: user?.profile?.bio || '',
     avatarUrl: user?.profile?.avatarUrl || '',
     occupation: user?.profile?.occupation || '',
+    phone: user?.phone || user?.profile?.phone || '',
+    schoolName: user?.profile?.schoolName || '',
+    grade: user?.profile?.grade || '',
+    schoolEmail: user?.profile?.schoolEmail || '',
+    parentPhone: user?.profile?.parentPhone || '',
   });
 
   useEffect(() => {
@@ -229,6 +237,11 @@ export const StudentDashboardPage: React.FC = () => {
       bio: user?.profile?.bio || '',
       avatarUrl: user?.profile?.avatarUrl || '',
       occupation: user?.profile?.occupation || '',
+      phone: user?.phone || user?.profile?.phone || '',
+      schoolName: user?.profile?.schoolName || '',
+      grade: user?.profile?.grade || '',
+      schoolEmail: user?.profile?.schoolEmail || '',
+      parentPhone: user?.profile?.parentPhone || '',
     });
     setOccupationInput(user?.profile?.occupation || '');
     setSelectedInterests(user?.profile?.interests || []);
@@ -261,6 +274,11 @@ export const StudentDashboardPage: React.FC = () => {
         bio: profileForm.bio,
         avatarUrl: profileForm.avatarUrl,
         occupation: profileForm.occupation,
+        phone: profileForm.phone,
+        schoolName: profileForm.schoolName,
+        grade: profileForm.grade,
+        schoolEmail: profileForm.schoolEmail,
+        parentPhone: profileForm.parentPhone,
       });
       if (!isDemoSession) {
         await api.patch('/auth/profile', profileForm);
@@ -268,7 +286,10 @@ export const StudentDashboardPage: React.FC = () => {
       }
     },
     onSuccess: () => {
-      showToast(t('Profile updated!', 'تم تحديث الملف الشخصي!'));
+      showToast(t('Profile updated!', 'تم تحديث الملف الشخصي بنجاح!'));
+    },
+    onError: (err: any) => {
+      showToast(err?.response?.data?.error || t('Could not save profile settings', 'تعذر حفظ إعدادات الحساب'));
     },
   });
 
@@ -326,577 +347,564 @@ export const StudentDashboardPage: React.FC = () => {
     }
   };
 
-  // Sub-views (My learning, Wishlist, Certificates, Notifications, Account Settings) — clean Udemy-style header tabs, NO sidebar!
-  if (section !== 'home') {
-    const activeSubTab = section === 'profile' ? 'settings' : section;
-    return (
-      <div className="learner-page">
-        <section className="learner-sub-banner">
-          <div className="courses-container">
-            <button type="button" className="learner-back-btn" onClick={() => setSection('home')}>
-              <ArrowLeft size={15} /> {t('Back to Learning Home', 'العودة إلى الرئيسية')}
-            </button>
-            <h1>
-              {activeSubTab === 'learning'
-                ? t('My learning', 'دوراتي وتعلّمي')
-                : activeSubTab === 'wishlist'
-                ? t('Wishlist', 'قائمة المفضلة')
-                : activeSubTab === 'certificates'
-                ? t('My Certificates', 'شهاداتي المعتمدة')
-                : activeSubTab === 'notifications'
-                ? t('Notifications', 'الإشعارات')
-                : t('Account & Profile Settings', 'إعدادات الحساب والملف الشخصي')}
-            </h1>
+  const activeSection = section === 'profile' ? 'settings' : section;
 
-            <div className="learner-sub-tabs" role="tablist">
-              {(
-                [
-                  { id: 'learning', labelEn: 'All courses', labelAr: 'دوراتي', icon: <BookOpen size={15} /> },
-                  { id: 'wishlist', labelEn: `Wishlist (${wishlistedCourses.length})`, labelAr: `المفضلة (${wishlistedCourses.length})`, icon: <Heart size={15} /> },
-                  { id: 'grades', labelEn: 'Grades & Attendance', labelAr: 'الدرجات والحضور', icon: <FileText size={15} /> },
-                  { id: 'certificates', labelEn: 'Certificates', labelAr: 'الشهادات', icon: <Award size={15} /> },
-                  { id: 'notifications', labelEn: 'Notifications', labelAr: 'الإشعارات', icon: <Bell size={15} /> },
-                  { id: 'settings', labelEn: 'Account settings', labelAr: 'إعدادات الحساب', icon: <Settings size={15} /> },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeSubTab === item.id}
-                  className={activeSubTab === item.id ? 'is-active' : ''}
-                  onClick={() => setSection(item.id)}
-                >
-                  {item.icon}
-                  <span>{lang === 'ar' ? item.labelAr : item.labelEn}</span>
-                </button>
+  const completedCount = enrollments.filter((e: any) => Math.round(e.progressPct ?? 0) >= 100).length;
+  const overallPct =
+    enrollments.length > 0
+      ? Math.round(enrollments.reduce((acc: number, e: any) => acc + Number(e.progressPct ?? 0), 0) / enrollments.length)
+      : 0;
+  const ringRadius = 52;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference - (overallPct / 100) * ringCircumference;
+
+  return (
+    <div className="nat-student-shell">
+      {/* 1. Sidebar Navigation */}
+      <aside className="nat-student-sidebar" aria-label={t('Student Navigation', 'قائمة الطالب')}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.25rem 0.5rem 1.25rem', borderBottom: '1px solid var(--border)', marginBottom: '1rem' }}>
+            <Nat3lmLogo compact />
+            <span className="nat-badge nat-badge-orange">{t('STUDENT', 'طالب')}</span>
+          </div>
+
+          <nav style={{ display: 'grid', gap: '0.3rem' }}>
+            <button type="button" className={`nat-student-nav-item${activeSection === 'home' ? ' is-active' : ''}`} onClick={() => setSection('home')}>
+              <BookOpen size={17} /> {t('Overview', 'نظرة عامة')}
+            </button>
+            <button type="button" className={`nat-student-nav-item${activeSection === 'learning' ? ' is-active' : ''}`} onClick={() => setSection('learning')}>
+              <Video size={17} /> {t('My Subjects', 'موادي المسجلة')}
+            </button>
+            <Link to="/student/tools" className="nat-student-nav-item">
+              <Terminal size={17} /> {t('Study Planner & Error Book', 'خطط المذاكرة والأخطاء')}
+            </Link>
+            <button type="button" className="nat-student-nav-item" onClick={() => openDirectChat()}>
+              <MessageSquare size={17} /> {t('Live & Chat', 'الشات واللايف')}
+            </button>
+            <button type="button" className={`nat-student-nav-item${activeSection === 'grades' ? ' is-active' : ''}`} onClick={() => setSection('grades')}>
+              <FileText size={17} /> {t('Exams & Grades', 'الاختبارات والدرجات')}
+            </button>
+            <button type="button" className={`nat-student-nav-item${activeSection === 'wishlist' ? ' is-active' : ''}`} onClick={() => setSection('wishlist')}>
+              <Heart size={17} /> {t('Wishlist', 'قائمة المفضلة')}
+            </button>
+            <button type="button" className={`nat-student-nav-item${activeSection === 'certificates' ? ' is-active' : ''}`} onClick={() => setSection('certificates')}>
+              <Award size={17} /> {t('Certificates', 'الشهادات')}
+            </button>
+            <button type="button" className={`nat-student-nav-item${activeSection === 'notifications' ? ' is-active' : ''}`} onClick={() => setSection('notifications')}>
+              <Bell size={17} /> {t('Notifications', 'الإشعارات')}
+            </button>
+            <button type="button" className={`nat-student-nav-item${activeSection === 'settings' ? ' is-active' : ''}`} onClick={() => setSection('settings')}>
+              <Settings size={17} /> {t('Account Settings', 'الإعدادات')}
+            </button>
+          </nav>
+        </div>
+
+        <div style={{ paddingTop: '1rem', borderTop: '1px solid var(--border)', display: 'grid', gap: '0.35rem' }}>
+          <Link to="/courses" className="nat-student-nav-item">
+            <BookOpen size={17} /> {t('Browse Subjects', 'تصفح المواد الدراسية')}
+          </Link>
+          <button
+            type="button"
+            className="nat-student-nav-item"
+            style={{ color: '#DC2626' }}
+            onClick={() => logout()}
+          >
+            <ArrowLeft size={17} /> {t('Sign Out', 'تسجيل الخروج')}
+          </button>
+        </div>
+      </aside>
+
+      {/* 2. Main Student Dashboard Workspace */}
+      <main style={{ padding: '1.75rem 1.75rem 3.5rem', minWidth: 0, display: 'grid', gap: '1.5rem', alignContent: 'start' }}>
+        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: '1.6rem', color: 'var(--text)' }}>
+              {t('Welcome,', 'أهلاً،')} {displayName}
+            </h1>
+            <p style={{ margin: '0.25rem 0 0', color: 'var(--muted)', fontSize: '0.92rem' }}>
+              {t(
+                'Track your subject progress and pick up right where you left off.',
+                'تابع تقدمك في موادك الدراسية واستكمل آخر حصة توقفت عندها.'
+              )}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <Link to="/courses" className="btn btn-primary lp-btn-sm">
+              {t('Browse Subjects', 'تصفح المواد')}
+            </Link>
+            <button
+              type="button"
+              className="btn btn-outline lp-btn-sm"
+              onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+            >
+              {lang === 'ar' ? 'EN' : 'عربي'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline lp-btn-sm"
+              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+            >
+              {theme === 'light' ? '☾' : '☀'}
+            </button>
+            <span className="nat-badge" style={{ padding: '0.4rem 0.75rem' }}>
+              {displayName} •
+            </span>
+          </div>
+        </header>
+
+        {/* 4 KPI Stat Cards & Home Overview */}
+        {activeSection === 'learning' && (
+          enrollments.length === 0 ? (
+            <div className="nat-empty-state">
+              <BookOpen size={28} color="#202B70" />
+              <strong>{t("You haven't enrolled in any courses yet", 'لم تسجل في أي دورة بعد')}</strong>
+              <Link to="/courses" className="btn btn-primary">{t('Browse Subjects', 'تصفح المواد')}</Link>
+            </div>
+          ) : (
+            <div className="home-courses-grid">
+              {enrollments.map((enr: Record<string, any>) => (
+                <CourseCard
+                  key={enr.id}
+                  course={enr.course}
+                  to={isDemoSession ? `/courses/${enr.course.slug}` : `/student/learn/${enr.course.slug}`}
+                  progressPct={enr.progressPct ?? 0}
+                  actionLabel={t('Open Course Player', 'فتح مشغل الدروس')}
+                />
               ))}
             </div>
+          )
+        )}
+
+        {activeSection === 'wishlist' && (
+          wishlistedCourses.length === 0 ? (
+            <div className="nat-empty-state">
+              <Heart size={28} color="#F7931E" />
+              <strong>{t('Your wishlist is empty', 'قائمة المفضلة فارغة حالياً')}</strong>
+              <Link to="/courses" className="btn btn-primary">{t('Browse Subjects', 'تصفح المواد')}</Link>
+            </div>
+          ) : (
+            <div className="home-courses-grid">
+              {wishlistedCourses.map((course) => (
+                <CourseCard key={course.id} course={course} />
+              ))}
+            </div>
+          )
+        )}
+
+        {activeSection === 'grades' && (
+          <div className="grid-2">
+            <div className="nat-panel" style={{ padding: '1.35rem' }}>
+              <h3 style={{ marginTop: 0 }}>{t('Quiz & Exam Scores', 'نتائج الاختبارات')}</h3>
+              {quizAttempts.length === 0 ? (
+                <div className="nat-empty-state">{t('No quiz attempts yet.', 'لا توجد محاولات اختبارات بعد.')}</div>
+              ) : (
+                <div style={{ display: 'grid', gap: '0.65rem' }}>
+                  {quizAttempts.map((qa: any) => (
+                    <div key={qa.id} style={{ padding: '0.75rem', border: '1px solid var(--border)', borderRadius: '10px', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>{lang === 'ar' ? qa.quiz?.titleAr : qa.quiz?.titleEn}</span>
+                      <span className="nat-badge">{qa.scorePct}%</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="nat-panel" style={{ padding: '1.35rem' }}>
+              <h3 style={{ marginTop: 0 }}>{t('Graded Assignments', 'الواجبات المقيمة')}</h3>
+              {gradedSubmissions.length === 0 ? (
+                <div className="nat-empty-state">{t('No graded assignments yet.', 'لا توجد واجبات مقيمة بعد.')}</div>
+              ) : (
+                <div style={{ display: 'grid', gap: '0.65rem' }}>
+                  {gradedSubmissions.map((sub: any) => (
+                    <div key={sub.id} style={{ padding: '0.75rem', border: '1px solid var(--border)', borderRadius: '10px', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>{lang === 'ar' ? sub.assignment?.titleAr : sub.assignment?.titleEn}</span>
+                      <span className="nat-badge nat-badge-orange">{sub.grade?.score ?? 0}/{sub.assignment?.maxScore ?? 100}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeSection === 'certificates' && (
+          certificates.length === 0 ? (
+            <div className="nat-empty-state">
+              <Award size={28} color="#202B70" />
+              <strong>{t('Complete 100% of any course to unlock a verified certificate.', 'أكمل 100% من أي مادة للحصول تلقائياً على شهادة موثقة برمز تحقق فريد.')}</strong>
+            </div>
+          ) : (
+            <div className="grid-2">
+              {certificates.map((cert: Record<string, any>) => (
+                <div key={cert.id} className="nat-panel" style={{ padding: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+                  <div>
+                    <strong>{lang === 'ar' ? cert.course?.titleAr : cert.course?.titleEn}</strong>
+                    <div style={{ color: 'var(--muted)', fontSize: '0.84rem', marginTop: '0.25rem' }}>{cert.certificateCode}</div>
+                  </div>
+                  <QrCodeSvg value={cert.certificateCode} size={72} />
+                </div>
+              ))}
+            </div>
+          )
+        )}
+
+        {activeSection === 'notifications' && (
+          <div className="nat-panel" style={{ padding: '1.35rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h3 style={{ margin: 0 }}>{t('Notifications', 'الإشعارات')}</h3>
+              <button type="button" className="btn btn-outline lp-btn-sm" onClick={() => markAllRead.mutate()}>
+                {t('Mark all read', 'تحديد الكل كمقروء')}
+              </button>
+            </div>
+            {notifications.length === 0 ? (
+              <div className="nat-empty-state">{t('No notifications yet.', 'لا توجد إشعارات حالياً.')}</div>
+            ) : (
+              <div style={{ display: 'grid', gap: '0.6rem' }}>
+                {notifications.map((n: any) => (
+                  <div key={n.id} style={{ padding: '0.75rem', border: '1px solid var(--border)', borderRadius: '10px' }}>
+                    <strong>{lang === 'ar' ? n.titleAr : n.titleEn}</strong>
+                    <p style={{ margin: '0.25rem 0 0', color: 'var(--muted)', fontSize: '0.86rem' }}>{lang === 'ar' ? n.bodyAr : n.bodyEn}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeSection === 'settings' && (
+          <div className="nat-panel" style={{ padding: '1.5rem', maxWidth: '680px' }}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateProfileMutation.mutate();
+              }}
+              style={{ display: 'grid', gap: '1rem' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                <div
+                  style={{
+                    width: '68px',
+                    height: '68px',
+                    borderRadius: '50%',
+                    overflow: 'hidden',
+                    background: 'linear-gradient(135deg, #202B70, #F7931E)',
+                    color: '#FFFFFF',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 800,
+                    fontSize: '1.2rem',
+                  }}
+                >
+                  {profileForm.avatarUrl ? (
+                    <img src={profileForm.avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    initials
+                  )}
+                </div>
+                <div>
+                  <label className="courses-filter-label">{t('Profile Picture', 'الصورة الشخصية')}</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 2 * 1024 * 1024) {
+                        showToast(t('Image must be under 2 MB', 'حجم الصورة يجب ألا يتجاوز 2 ميجابايت'));
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => setProfileForm((prev) => ({ ...prev, avatarUrl: String(reader.result || '') }));
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid-2">
+                <div>
+                  <label className="courses-filter-label">{t('First Name', 'الاسم الأول')}</label>
+                  <input className="input" value={profileForm.firstName} onChange={(e) => setProfileForm({ ...profileForm, firstName: e.target.value })} />
+                </div>
+                <div>
+                  <label className="courses-filter-label">{t('Last Name', 'اسم العائلة')}</label>
+                  <input className="input" value={profileForm.lastName} onChange={(e) => setProfileForm({ ...profileForm, lastName: e.target.value })} />
+                </div>
+              </div>
+
+              <div className="grid-2">
+                <div>
+                  <label className="courses-filter-label">{t('Phone Number', 'رقم الهاتف')}</label>
+                  <input className="input" placeholder="010xxxxxxxx" value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} />
+                </div>
+                <div>
+                  <label className="courses-filter-label">{t("Parent's Phone Number", 'رقم هاتف ولي الأمر')}</label>
+                  <input className="input" placeholder="010xxxxxxxx" value={profileForm.parentPhone} onChange={(e) => setProfileForm({ ...profileForm, parentPhone: e.target.value })} />
+                </div>
+              </div>
+
+              <div className="grid-2">
+                <div>
+                  <label className="courses-filter-label">{t('School Name', 'اسم المدرسة')}</label>
+                  <input className="input" placeholder={t('e.g. Al-Orman School', 'مثال: مدرسة الأورمان')} value={profileForm.schoolName} onChange={(e) => setProfileForm({ ...profileForm, schoolName: e.target.value })} />
+                </div>
+                <div>
+                  <label className="courses-filter-label">{t('Grade', 'الصف الدراسي')}</label>
+                  <select className="select" value={profileForm.grade} onChange={(e) => setProfileForm({ ...profileForm, grade: e.target.value })}>
+                    <option value="">{t('Select Grade', 'اختر الصف الدراسي')}</option>
+                    <option value="1st Preparatory">{t('1st Preparatory', 'الأول الإعدادي')}</option>
+                    <option value="2nd Preparatory">{t('2nd Preparatory', 'الثاني الإعدادي')}</option>
+                    <option value="3rd Preparatory">{t('3rd Preparatory', 'الثالث الإعدادي')}</option>
+                    <option value="1st Secondary">{t('1st Secondary', 'الأول الثانوي')}</option>
+                    <option value="2nd Secondary">{t('2nd Secondary', 'الثاني الثانوي')}</option>
+                    <option value="3rd Secondary">{t('3rd Secondary', 'الثالث الثانوي')}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="courses-filter-label">{t('School Email (if available)', 'البريد الإلكتروني المدرسي (إن وجد)')}</label>
+                <input className="input" type="email" placeholder="student@school.edu.eg" value={profileForm.schoolEmail} onChange={(e) => setProfileForm({ ...profileForm, schoolEmail: e.target.value })} />
+              </div>
+
+              <div>
+                <label className="courses-filter-label">{t('Short Bio', 'نبذة شخصية')}</label>
+                <textarea className="textarea" rows={3} value={profileForm.bio} onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })} />
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={updateProfileMutation.isPending} style={{ justifySelf: 'start' }}>
+                {t('Save Changes', 'حفظ التغييرات')}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {activeSection === 'home' && (() => {
+          const studentGrade = user?.profile?.grade || profileForm.grade || '';
+          const normalizedGrade = studentGrade.trim().toLowerCase();
+          const gradeSlugMap: Record<string, string> = {
+            '1st preparatory': 'first-preparatory',
+            '2nd preparatory': 'second-preparatory',
+            '3rd preparatory': 'third-preparatory',
+            '1st secondary': 'first-secondary',
+            '2nd secondary': 'second-secondary',
+            '3rd secondary': 'third-secondary',
+            'first preparatory': 'first-preparatory',
+            'second preparatory': 'second-preparatory',
+            'third preparatory': 'third-preparatory',
+            'first secondary': 'first-secondary',
+            'second secondary': 'second-secondary',
+            'third secondary': 'third-secondary',
+            'الأول الإعدادي': 'first-preparatory',
+            'الثاني الإعدادي': 'second-preparatory',
+            'الثالث الإعدادي': 'third-preparatory',
+            'الأول الثانوي': 'first-secondary',
+            'الثاني الثانوي': 'second-secondary',
+            'الثالث الثانوي': 'third-secondary',
+          };
+          const gradeSlug = gradeSlugMap[normalizedGrade] || normalizedGrade.replace(/\s+/g, '-');
+          const allowedSlugs = gradeSlug && subjectsByGrade[gradeSlug] ? subjectsByGrade[gradeSlug] : null;
+          const gradeFilteredCourses = allowedSlugs
+            ? fallbackCourses.filter((c) => c.slug.startsWith(gradeSlug) && allowedSlugs.includes(c.category.slug as any))
+            : fallbackCourses.slice(0, 6);
+          return (
+          <>
+        {/* 4 KPI Stat Cards */}
+        <section className="nat-kpi-grid-4" aria-label={t('Learning Statistics', 'إحصائيات التعلم')}>
+          <div className="nat-kpi-card">
+            <div>
+              <small style={{ color: 'var(--muted)', fontWeight: 600 }}>{t('Enrolled Subjects', 'المواد المسجلة')}</small>
+              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text)', marginTop: '0.2rem' }}>{enrollments.length}</div>
+            </div>
+            <span className="nat-kpi-icon"><BookOpen size={20} /></span>
+          </div>
+
+          <div className="nat-kpi-card" style={{ borderTopColor: '#F7931E' }}>
+            <div>
+              <small style={{ color: 'var(--muted)', fontWeight: 600 }}>{t('Completed', 'المواد المكتملة')}</small>
+              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text)', marginTop: '0.2rem' }}>{completedCount}</div>
+            </div>
+            <span className="nat-kpi-icon is-orange"><CheckCircle2 size={20} /></span>
+          </div>
+
+          <div className="nat-kpi-card">
+            <div>
+              <small style={{ color: 'var(--muted)', fontWeight: 600 }}>{t('Certificates', 'الشهادات المعتمدة')}</small>
+              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text)', marginTop: '0.2rem' }}>{certificates.length}</div>
+            </div>
+            <span className="nat-kpi-icon"><Award size={20} /></span>
+          </div>
+
+          <div className="nat-kpi-card" style={{ borderTopColor: '#F7931E' }}>
+            <div>
+              <small style={{ color: 'var(--muted)', fontWeight: 600 }}>{t('Quiz Attempts', 'الاختبارات المنجزة')}</small>
+              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text)', marginTop: '0.2rem' }}>{quizAttempts.length}</div>
+            </div>
+            <span className="nat-kpi-icon is-orange"><FileText size={20} /></span>
           </div>
         </section>
 
-        <section className="courses-container learner-sub-body">
-          {activeSubTab === 'learning' &&
-            (enrollments.length === 0 ? (
-              <div className="card courses-empty-state">
-                <h3>{t("You haven't enrolled in any courses yet", 'لم تسجل في أي دورة بعد')}</h3>
-                <p>
-                  {t(
-                    'Explore our catalog and start your first course — your progress will appear right here.',
-                    'تصفح كتالوج الدورات وابدأ أولى دوراتك الآن، وسيظهر تقدمك الدراسي هنا.'
-                  )}
-                </p>
-                <Link to="/courses" className="btn btn-primary">
-                  {t('Browse Courses', 'تصفح الدورات')}
-                </Link>
-              </div>
-            ) : (
-              <div className="home-courses-grid">
-                {enrollments.map((enr: Record<string, any>) => (
-                  <CourseCard
-                    key={enr.id}
-                    course={enr.course}
-                    to={isDemoSession ? `/courses/${enr.course.slug}` : `/student/learn/${enr.course.slug}`}
-                    progressPct={enr.progressPct ?? 0}
-                    actionLabel={t('Continue', 'متابعة')}
-                  />
-                ))}
-              </div>
-            ))}
+        {/* 2-Column Analytics Row */}
+        <section className="nat-analytics-row">
+          <div className="nat-panel" style={{ padding: '1.4rem 1.5rem' }}>
+            <div style={{ marginBottom: '1.25rem' }}>
+              <h2 style={{ margin: 0, fontSize: '1.15rem', color: 'var(--text)' }}>
+                {t('Your Progress Per Subject', 'نسبة إنجازك في كل مادة')}
+              </h2>
+              <small style={{ color: 'var(--muted)' }}>
+                {t('Live lesson completion tracking per enrolled course', 'متابعة فورية لنسبة إنهاء الحصص في كل مادة')}
+              </small>
+            </div>
 
-          {activeSubTab === 'wishlist' &&
-            (wishlistedCourses.length === 0 ? (
-              <div className="card courses-empty-state">
-                <h3>{t('Your wishlist is empty', 'قائمة المفضلة فارغة حالياً')}</h3>
-                <p>
-                  {t(
-                    'Tap the heart icon on any CODLY course card to save courses for later.',
-                    'اضغط على أيقونة القلب في أي دورة لحفظها والعودة إليها لاحقاً.'
-                  )}
-                </p>
-                <Link to="/courses" className="btn btn-primary">
-                  {t('Browse Courses', 'تصفح الدورات')}
-                </Link>
+            {enrollments.length === 0 ? (
+              <div className="nat-empty-state">
+                <BookOpen size={26} color="#202B70" />
+                <span>{t('Enroll in a subject to track your progress here.', 'اشترك في مادة لتظهر نسبة إنجازك هنا.')}</span>
               </div>
             ) : (
+              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: '1rem', minHeight: '190px', paddingTop: '1rem' }}>
+                {enrollments.slice(0, 6).map((enr: any) => {
+                  const pct = Math.round(enr.progressPct ?? 0);
+                  const title = lang === 'ar' ? enr.course?.titleAr || enr.course?.titleEn : enr.course?.titleEn || enr.course?.titleAr;
+                  return (
+                    <div key={enr.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', flex: 1, maxWidth: '110px' }}>
+                      <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#202B70' }}>{pct}%</span>
+                      <div style={{ width: '42px', height: '130px', borderRadius: '12px', background: '#EEF1F8', display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            width: '100%',
+                            height: `${Math.max(8, pct)}%`,
+                            borderRadius: '12px',
+                            background: 'linear-gradient(180deg, #F7931E 0%, #202B70 100%)',
+                            transition: 'height 0.4s ease',
+                          }}
+                        />
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--muted)', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                        {title}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="nat-panel" style={{ padding: '1.4rem 1.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+            <h2 style={{ margin: '0 0 0.2rem', fontSize: '1.15rem', color: 'var(--text)' }}>
+              {t('Overall Completion', 'متوسط الإنجاز العام')}
+            </h2>
+            <small style={{ color: 'var(--muted)', marginBottom: '1.25rem' }}>
+              {t('Total progress across all subjects', 'إجمالي تقدمك في جميع المواد')}
+            </small>
+
+            <svg width="140" height="140" viewBox="0 0 140 140">
+              <circle cx="70" cy="70" r={ringRadius} fill="none" stroke="#EEF1F8" strokeWidth="12" />
+              <circle
+                cx="70"
+                cy="70"
+                r={ringRadius}
+                fill="none"
+                stroke="#202B70"
+                strokeWidth="12"
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringOffset}
+                transform="rotate(-90 70 70)"
+              />
+              <text x="70" y="68" textAnchor="middle" fontSize="24" fontWeight="800" fill="#20243A">
+                {overallPct}%
+              </text>
+              <text x="70" y="88" textAnchor="middle" fontSize="12" fontWeight="700" fill="#F7931E">
+                {overallPct >= 80 ? t('Excellent', 'ممتاز') : overallPct >= 40 ? t('On Track', 'مستمر') : t('Get Started', 'ابدأ الآن')}
+              </text>
+            </svg>
+          </div>
+        </section>
+
+        {/* Continue Learning */}
+        <section>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--text)' }}>
+              {t('Continue Learning', 'استكمل مذاكرتك')}
+            </h2>
+            <button type="button" className="btn btn-outline lp-btn-sm" onClick={() => setSection('learning')}>
+              {t('View All', 'عرض الكل')}
+            </button>
+          </div>
+
+          {enrollments.length === 0 ? (
+            <div className="nat-empty-state">
+              <Award size={30} color="#202B70" />
+              <strong>{t('No enrolled courses yet', 'لم تسجل في أي مادة بعد')}</strong>
+              <Link to="/courses" className="btn btn-primary">{t('Explore Subjects', 'تصفح المواد')}</Link>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+              {enrollments.slice(0, 4).map((enr: any) => {
+                const c = enr.course || {};
+                const pct = Math.round(enr.progressPct ?? 0);
+                const teacher =
+                  c.instructor?.profile?.displayName ||
+                  `${c.instructor?.profile?.firstName || ''} ${c.instructor?.profile?.lastName || ''}`.trim() ||
+                  t('nat3lm Teacher', 'معلم نتعلم');
+                return (
+                  <Link
+                    key={enr.id}
+                    to={isDemoSession ? `/courses/${c.slug}` : `/student/learn/${c.slug}`}
+                    className="nat-panel"
+                    style={{ padding: '1.25rem', textDecoration: 'none', color: 'inherit', display: 'grid', gap: '0.55rem' }}
+                  >
+                    {c.category && (
+                      <span className="nat-badge" style={{ justifySelf: 'start' }}>
+                        {lang === 'ar' ? c.category.nameAr : c.category.nameEn}
+                      </span>
+                    )}
+                    <strong style={{ fontSize: '1.05rem', color: 'var(--text)' }}>
+                      {lang === 'ar' ? c.titleAr || c.titleEn : c.titleEn || c.titleAr}
+                    </strong>
+                    <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>{teacher}</span>
+                    <div className="nat-progress-track">
+                      <div className="nat-progress-fill" style={{ width: `${Math.max(4, pct)}%` }} />
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--muted)' }}>
+                      <span>{pct}% {t('completed', 'مكتمل')}</span>
+                      <span style={{ color: '#202B70', fontWeight: 700 }}>{t('Resume →', 'متابعة ←')}</span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+            {/* Subjects & Courses for Student's Selected Grade */}
+            <section>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--text)' }}>
+                    {studentGrade ? `${t('Subjects for', 'مواد صفك الدراسي:')} ${studentGrade}` : t('Recommended School Subjects', 'المواد الدراسية المقترحة')}
+                  </h2>
+                  <small style={{ color: 'var(--muted)' }}>
+                    {studentGrade
+                      ? t('Filtered automatically based on your Grade in Account Settings.', 'تمت تصفيتها تلقائياً بناءً على صفك الدراسي في الإعدادات.')
+                      : t('Select your Grade in Account Settings to see only your subjects.', 'اختر صفك الدراسي من إعدادات الحساب لعرض موادك فقط.')}
+                  </small>
+                </div>
+                <button type="button" className="btn btn-outline lp-btn-sm" onClick={() => setSection('settings')}>
+                  {t('Change Grade', 'تغيير الصف')}
+                </button>
+              </div>
               <div className="home-courses-grid">
-                {wishlistedCourses.map((course) => (
+                {gradeFilteredCourses.map((course) => (
                   <CourseCard key={course.id} course={course} />
                 ))}
               </div>
-            ))}
-
-          {activeSubTab === 'grades' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.25rem' }}>
-              <div className="card">
-                <h3 style={{ marginTop: 0 }}>{t('Assignment Grades', 'درجات الواجبات')}</h3>
-                {gradedSubmissions.length === 0 ? (
-                  <p style={{ color: 'var(--muted)' }}>{t('No graded assignments yet.', 'لا توجد واجبات مصححة بعد.')}</p>
-                ) : (
-                  gradedSubmissions.map((sub: Record<string, any>) => (
-                    <div key={sub.id} style={{ padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border)', marginBottom: '0.6rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong>{lang === 'ar' ? sub.assignment?.titleAr : sub.assignment?.titleEn}</strong>
-                        <span className="badge badge-mint">
-                          {sub.grade?.score}/{sub.assignment?.maxScore || 100}
-                        </span>
-                      </div>
-                      {sub.grade?.feedback && (
-                        <div style={{ fontSize: '0.84rem', color: 'var(--muted)', marginTop: '0.35rem' }}>
-                          {sub.grade.feedback}
-                        </div>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="card">
-                <h3 style={{ marginTop: 0 }}>{t('Quiz & Exam Results', 'نتائج الاختبارات')}</h3>
-                {quizAttempts.length === 0 ? (
-                  <p style={{ color: 'var(--muted)' }}>{t('No quizzes attempted yet.', 'لم تقم بأداء أي اختبار بعد.')}</p>
-                ) : (
-                  quizAttempts.map((att: Record<string, any>) => (
-                    <div key={att.id} style={{ padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border)', marginBottom: '0.6rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <strong>{lang === 'ar' ? att.quiz?.titleAr : att.quiz?.titleEn}</strong>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
-                          {lang === 'ar' ? att.quiz?.course?.titleAr : att.quiz?.course?.titleEn}
-                        </div>
-                      </div>
-                      <span className={`badge ${att.passed ? 'badge-mint' : 'badge-amber'}`}>
-                        {Math.round(att.scorePct)}% {att.passed ? t('PASSED', 'ناجح') : t('RETRY', 'إعادة')}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="card">
-                <h3 style={{ marginTop: 0 }}>{t('Live Session Attendance', 'سجل الحضور والغياب')}</h3>
-                {attendances.length === 0 ? (
-                  <p style={{ color: 'var(--muted)' }}>{t('No live attendance records yet.', 'لا توجد سجلات حضور بعد.')}</p>
-                ) : (
-                  attendances.map((att: Record<string, any>) => (
-                    <div key={att.id} style={{ padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border)', marginBottom: '0.6rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <strong>{lang === 'ar' ? att.session?.titleAr : att.session?.titleEn}</strong>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
-                          {new Date(att.attendedAt).toLocaleDateString()}
-                        </div>
-                      </div>
-                      <span className={`badge ${att.status === 'ABSENT' ? 'badge-amber' : 'badge-cyan'}`}>
-                        {att.status || 'PRESENT'}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeSubTab === 'certificates' &&
-            (certificates.length === 0 ? (
-              <div className="card courses-empty-state">
-                <h3>{t('No certificates earned yet', 'لا توجد شهادات مكتسبة بعد')}</h3>
-                <p>
-                  {t(
-                    'Complete 100% of a course, pass an exam, or meet live attendance requirements to unlock your verifiable CODLY certificate.',
-                    'أتمم الدورة أو اجتز الاختبار أو حقق نسبة الحضور المطلوبة للحصول على شهادتك المعتمدة برمز QR.'
-                  )}
-                </p>
-                <Link to="/courses" className="btn btn-primary">
-                  {t('Explore Courses', 'استكشف الدورات')}
-                </Link>
-              </div>
-            ) : (
-              <div className="grid-3">
-                {certificates.map((cert: Record<string, any>) => (
-                  <div key={cert.id} className="card-featured-dark">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
-                      <div>
-                        <span className="badge badge-mint">
-                          {cert.type === 'ATTENDANCE'
-                            ? t('ATTENDANCE CERT', 'شهادة حضور')
-                            : cert.type === 'EXAM_PASS'
-                              ? t('EXAM EXCELLENCE', 'شهادة اجتياز اختبار')
-                              : t('COMPLETION CERT', 'شهادة إتمام')}
-                        </span>
-                        <h3 style={{ margin: '0.85rem 0 0.35rem' }}>
-                          {lang === 'ar' ? cert.course.titleAr : cert.course.titleEn}
-                        </h3>
-                        <p style={{ fontSize: '0.82rem', color: '#B4BCE0', margin: '0 0 0.5rem' }}>
-                          {t('Serial:', 'الرقم التسلسلي:')} {cert.certificateCode}
-                        </p>
-                      </div>
-                      <div style={{ background: '#fff', padding: '5px', borderRadius: '10px', flexShrink: 0 }}>
-                        <QrCodeSvg value={`${window.location.origin}/verify/${cert.certificateCode}`} size={64} />
-                      </div>
-                    </div>
-                    <Link to={`/verify/${cert.certificateCode}`} className="btn btn-mint" style={{ width: '100%', marginTop: '0.85rem' }}>
-                      {t('View, Print & Verify QR', 'عرض وطباعة والتحقق بالـ QR')}
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            ))}
-
-          {activeSubTab === 'notifications' && (
-            <div className="card" style={{ maxWidth: '820px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <h3 style={{ margin: 0 }}>{t('Recent Notifications', 'أحدث الإشعارات')}</h3>
-                <button type="button" className="btn btn-outline" onClick={() => markAllRead.mutate()}>
-                  {t('Mark All Read', 'تحديد الكل كمقروء')}
-                </button>
-              </div>
-              {notifications.map((n: Record<string, any>) => (
-                <div
-                  key={n.id}
-                  style={{
-                    padding: '0.95rem',
-                    borderRadius: '12px',
-                    border: '1px solid var(--border)',
-                    marginBottom: '0.65rem',
-                    background: n.isRead ? 'transparent' : 'var(--surface-alt)',
-                  }}
-                >
-                  <div style={{ fontWeight: 700, marginBottom: '0.2rem' }}>{lang === 'ar' ? n.titleAr : n.titleEn}</div>
-                  <div style={{ fontSize: '0.86rem', color: 'var(--muted)' }}>{lang === 'ar' ? n.bodyAr : n.bodyEn}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {activeSubTab === 'settings' && (
-            <div className="card" style={{ maxWidth: '620px' }}>
-              <h3 style={{ marginTop: 0 }}>{t('Public Profile & Account Settings', 'الملف الشخصي وإعدادات الحساب')}</h3>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  updateProfileMutation.mutate();
-                }}
-                style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
-              >
-                <div className="grid-2">
-                  <div>
-                    <label className="courses-filter-label">{t('First Name', 'الاسم الأول')}</label>
-                    <input
-                      className="input"
-                      value={profileForm.firstName}
-                      onChange={(e) => setProfileForm({ ...profileForm, firstName: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="courses-filter-label">{t('Last Name', 'اسم العائلة')}</label>
-                    <input
-                      className="input"
-                      value={profileForm.lastName}
-                      onChange={(e) => setProfileForm({ ...profileForm, lastName: e.target.value })}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="courses-filter-label">{t('Occupation / Goal', 'التخصص أو الهدف المهني')}</label>
-                  <input
-                    className="input"
-                    placeholder={t('e.g., CS Student, Frontend Developer...', 'مثال: طالب علوم حاسب، مطور واجهات...')}
-                    value={profileForm.occupation}
-                    onChange={(e) => setProfileForm({ ...profileForm, occupation: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="courses-filter-label">{t('Short Bio', 'نبذة شخصية')}</label>
-                  <textarea
-                    className="textarea"
-                    rows={3}
-                    placeholder={t('Tell instructors and peers about your learning goals...', 'عرّف المدربين بأهدافك التعليمية...')}
-                    value={profileForm.bio}
-                    onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
-                  />
-                </div>
-                <button type="submit" className="btn btn-primary" disabled={updateProfileMutation.isPending}>
-                  {t('Save Changes', 'حفظ التغييرات')}
-                </button>
-              </form>
-            </div>
-          )}
-        </section>
-      </div>
-    );
-  }
-
-  // Default Student Home — Udemy-style Full-Width Learning Experience (NO Sidebar Dashboard!)
-  return (
-    <div className="learner-page">
-      {/* 0. Admin-managed Active Promo Banner (hidden if none active or dismissed) */}
-      {(() => {
-        const promo = data?.promoBanner;
-        if (!promo || promoDismissed) return null;
-        const endMs = new Date(promo.endsAt).getTime();
-        const nowMs = Date.now();
-        if (!Number.isFinite(endMs) || endMs < nowMs) return null;
-        const dismissedLocal = localStorage.getItem(`codly_promo_dismissed_${promo.id}`) === '1';
-        if (dismissedLocal) return null;
-
-        const diffHours = Math.max(0, Math.floor((endMs - nowMs) / 3600000));
-        const diffMins = Math.max(0, Math.floor(((endMs - nowMs) % 3600000) / 60000));
-        const msg = lang === 'ar' ? promo.messageAr : promo.messageEn;
-        const priceLabel =
-          promo.promoPrice !== null && promo.promoPrice !== undefined
-            ? ` · ${promo.currency || 'USD'} ${promo.promoPrice}`
-            : '';
-
-        return (
-          <aside className="learner-promo-bar" aria-label={t('Promotional banner', 'إعلان ترويجي')}>
-            <div className="learner-promo-text">
-              {promo.destinationUrl ? (
-                <Link to={promo.destinationUrl} style={{ color: 'inherit', textDecoration: 'underline' }}>
-                  {msg}{priceLabel}
-                </Link>
-              ) : (
-                <span>{msg}{priceLabel}</span>
-              )}
-              {' '}
-              <span style={{ opacity: 0.85, fontSize: '0.85em' }}>
-                ({t(`Ends in ${diffHours}h ${diffMins}m`, `ينتهي خلال ${diffHours} س ${diffMins} د`)})
-              </span>
-            </div>
-            {promo.isDismissible && (
-              <button
-                type="button"
-                className="learner-promo-close"
-                onClick={() => {
-                  setPromoDismissed(true);
-                  try { localStorage.setItem(`codly_promo_dismissed_${promo.id}`, '1'); } catch {}
-                  if (!isDemoSession) {
-                    api.post(`/student/promo-banners/${promo.id}/dismiss`).catch(() => {});
-                  }
-                }}
-                aria-label={t('Dismiss promo banner', 'إغلاق الإعلان')}
-              >
-                <X size={16} />
-              </button>
-            )}
-          </aside>
-        );
-      })()}
-
-      {/* 1. Secondary Category Strip directly beneath Navbar */}
-      <nav className="learner-cat-strip" aria-label={t('Course categories', 'تصنيفات الدورات')}>
-        <div className="courses-container learner-cat-inner">
-          {fallbackCategories.map((cat) => (
-            <Link key={cat.id} to={`/courses?category=${cat.slug}`} className="learner-cat-link">
-              {lang === 'ar' ? cat.nameAr : cat.nameEn}
-            </Link>
-          ))}
-        </div>
-      </nav>
-
-      {/* 2. Welcome Back Row */}
-      <section className="courses-container learner-welcome-section">
-        <div className="learner-welcome-row">
-          <div className="learner-welcome-avatar" aria-hidden="true">
-            {user?.profile?.avatarUrl ? (
-              <img src={user.profile.avatarUrl} alt={displayName} className="nav-avatar-img" />
-            ) : (
-              initials
-            )}
-          </div>
-          <div>
-            <h1>
-              {t('Welcome back,', 'أهلاً بعودتك،')} {displayName}
-            </h1>
-            <div className="learner-welcome-sub">
-              {user?.profile?.occupation && (
-                <span className="learner-occupation-tag">{user.profile.occupation}</span>
-              )}
-              <button
-                type="button"
-                className="learner-interests-trigger"
-                onClick={() => setInterestsModalOpen(true)}
-              >
-                {user?.profile?.occupation || (user?.profile?.interests?.length ?? 0) > 0
-                  ? t('Edit occupation and interests', 'تعديل التخصص والاهتمامات')
-                  : t('Add occupation and interests', 'إضافة التخصص والاهتمامات')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline lp-btn-sm"
-                style={{ marginInlineStart: '0.6rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-                onClick={() => openDirectChat()}
-              >
-                <MessageSquare size={14} /> {t('Messages', 'الرسائل')}
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Let's Start Learning (Shown ONLY once the student enrolls in at least 1 course) */}
-      {enrollments.length > 0 && (
-        <section className="courses-container learner-section">
-          <div className="learner-section-head">
-            <h2>{t("Let's start learning", 'لنبدأ التعلم الآن')}</h2>
-            <button type="button" className="learner-text-link" onClick={() => setSection('learning')}>
-              {t('My learning', 'كل دوراتي')} <ArrowRight size={15} />
-            </button>
-          </div>
-
-          <div className="learner-resume-grid">
-            {enrollments.slice(0, 3).map((enr: Record<string, any>) => {
-              const meta = getCourseMetadata(enr.course);
-              const target = isDemoSession
-                ? `/courses/${enr.course.slug}`
-                : `/student/learn/${enr.course.slug}`;
-              const lessonTitle =
-                lang === 'ar'
-                  ? enr.lessonTitleAr || enr.course.subtitleAr || enr.course.titleAr
-                  : enr.lessonTitleEn || enr.course.subtitleEn || enr.course.titleEn;
-
-              return (
-                <Link key={enr.id} to={target} className="learner-resume-card">
-                  <div className="learner-resume-thumb">
-                    {enr.course.thumbnailUrl ? (
-                      <img
-                        src={enr.course.thumbnailUrl}
-                        alt={lang === 'ar' ? enr.course.titleAr : enr.course.titleEn}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                      />
-                    ) : (
-                      <CourseThumbnailArt theme={meta.coverTheme} />
-                    )}
-                    <span className="learner-resume-play" aria-hidden="true">
-                      <Play size={18} fill="currentColor" />
-                    </span>
-                  </div>
-
-                  <div className="learner-resume-body">
-                    <span className="learner-resume-course">
-                      {lang === 'ar' ? enr.course.titleAr : enr.course.titleEn}
-                    </span>
-                    <strong className="learner-resume-lesson">{lessonTitle}</strong>
-                    <div className="learner-resume-meta">
-                      <span>
-                        {t('Lecture', 'درس')} • {enr.durationLabel || '15m'}
-                      </span>
-                      <span className="learner-resume-pct">{Math.round(enr.progressPct ?? 0)}%</span>
-                    </div>
-                    <div className="learner-resume-bar">
-                      <div style={{ width: `${Math.min(100, Math.max(4, enr.progressPct ?? 10))}%` }} />
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* 4. What to Learn Next (Trending + Top by Category — Horizontal Carousels matching Reference Screenshots #2 & #3) */}
-      <section className="courses-container learner-section">
-        <h2 className="learner-big-heading">{t('What to learn next', 'ماذا تتعلم بعد ذلك')}</h2>
-
-        <CourseCarouselRail
-          title={t('Trending courses', 'الدورات الرائجة الآن')}
-          exploreLink="/courses"
-          exploreText={t('See all', 'عرض الكل')}
-          courses={trendingCourses}
-        />
-
-        <CourseCarouselRail
-          title={
-            <>
-              {t('Top courses in', 'أفضل الدورات في')}{' '}
-              <span className="learner-rail-accent">
-                {t('Development & Cloud', 'التطوير والسحابة')}
-              </span>
-            </>
-          }
-          exploreLink="/courses?category=web-development"
-          exploreText={t('Explore track', 'استكشف المسار')}
-          courses={developmentCourses}
-        />
-
-        <CourseCarouselRail
-          title={
-            <>
-              {t('Top courses in', 'أفضل الدورات في')}{' '}
-              <span className="learner-rail-accent">
-                {t('AI, Design & Kids', 'الذكاء الاصطناعي والتصميم والأطفال')}
-              </span>
-            </>
-          }
-          exploreLink="/courses?category=data-ai"
-          exploreText={t('Explore track', 'استكشف المسار')}
-          courses={aiAndDesignCourses}
-        />
-      </section>
-
-      {/* Occupation & Interests Modal */}
-      {interestsModalOpen && (
-        <div
-          className="cd-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('Add occupation and interests', 'إضافة التخصص والاهتمامات')}
-          onClick={() => setInterestsModalOpen(false)}
-        >
-          <div className="cd-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="cd-modal-head">
-              <div>
-                <h3 style={{ margin: 0 }}>{t('Personalize your learning', 'خصّص تجربة تعلمك')}</h3>
-                <p style={{ margin: '0.35rem 0 0', fontSize: '0.85rem', color: 'var(--muted)' }}>
-                  {t('Tell us your role and topics of interest to tailor course recommendations.', 'أخبرنا بتخصصك واهتماماتك لنرشح لك الدورات الأنسب.')}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="cd-modal-close"
-                onClick={() => setInterestsModalOpen(false)}
-                aria-label={t('Close modal', 'إغلاق')}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleSaveInterests}>
-              <div className="cd-modal-body">
-                <div style={{ marginBottom: '1.15rem' }}>
-                  <label className="courses-filter-label">{t('Current occupation or goal', 'الوظيفة الحالية أو الهدف')}</label>
-                  <input
-                    className="input"
-                    placeholder={t('e.g., Computer Science Student, Software Engineer', 'مثال: طالب علوم حاسب، مهندس برمجيات')}
-                    value={occupationInput}
-                    onChange={(e) => setOccupationInput(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="courses-filter-label">{t('Topics you are interested in', 'المجالات التي تهمك')}</label>
-                  <div className="learner-interest-chips">
-                    {INTEREST_OPTIONS.map((topic) => (
-                      <button
-                        key={topic}
-                        type="button"
-                        className={selectedInterests.includes(topic) ? 'is-selected' : ''}
-                        onClick={() => toggleInterest(topic)}
-                      >
-                        {topic}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="cd-modal-foot">
-                <button type="button" className="btn btn-outline" onClick={() => setInterestsModalOpen(false)}>
-                  {t('Cancel', 'إلغاء')}
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  {t('Save Preferences', 'حفظ التفضيلات')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </section>
+          </>
+          );
+        })()}
+      </main>
     </div>
   );
 };
@@ -1005,6 +1013,8 @@ export const CoursePlayerPage: React.FC = () => {
   const [noteText, setNoteText] = useState('');
   const [assignmentLink, setAssignmentLink] = useState('');
   const [quizAnswers, setQuizAnswers] = useState<Record<string, { optionId?: string }>>({});
+  const [playerTab, setPlayerTab] = useState<'description' | 'resources' | 'notes' | 'tasks'>('description');
+  const [selectedTerm, setSelectedTerm] = useState<'all' | 1 | 2>('all');
 
   const { data, isLoading } = useQuery({
     queryKey: ['course-player', slug],
@@ -1190,277 +1200,228 @@ export const CoursePlayerPage: React.FC = () => {
       </div>
     );
 
+  const instName =
+    course?.instructor?.profile?.displayName ||
+    `${course?.instructor?.profile?.firstName || ''} ${course?.instructor?.profile?.lastName || ''}`.trim() ||
+    course?.instructor?.email ||
+    t('nat3lm Teacher', 'معلم نتعلم');
+  const instInitials = instName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p: string) => p[0] || '')
+    .join('')
+    .toUpperCase() || 'T';
+  const progressPct = Math.round(data?.enrollment?.progressPct ?? 0);
+
+  const trackVideoEvent = (eventType: 'PLAY' | 'PAUSE' | 'ENDED', sec = 0) => {
+    if (!activeLesson?.id) return;
+    api
+      .post('/learning/video-events', {
+        lessonId: activeLesson.id,
+        eventType,
+        positionSeconds: Math.max(0, Math.floor(sec)),
+      })
+      .catch(() => {});
+  };
+
   return (
-    <div className="container" style={{ padding: '1.75rem 1.25rem' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '1.25rem',
-          flexWrap: 'wrap',
-          gap: '1rem',
-        }}
-      >
-        <div>
-          <Link to="/student" style={{ color: 'var(--purple)', fontWeight: 700, fontSize: '0.88rem' }}>
-            ← {t('Back to My Learning', 'العودة إلى تعلّمي')}
+    <div className="nat-player-shell">
+      {/* 1. Left Minimal Navigation Rail */}
+      <aside className="nat-player-rail" aria-label={t('Student Navigation', 'قائمة الطالب')}>
+        <div style={{ display: 'grid', gap: '0.35rem' }}>
+          <Link to="/" className="nat-rail-link">
+            <BookOpen size={17} /> {t('Home', 'الرئيسية')}
           </Link>
-          <h2 style={{ margin: '0.35rem 0 0' }}>{lang === 'ar' ? course?.titleAr : course?.titleEn}</h2>
+          <Link to="/student" className="nat-rail-link is-active">
+            <Video size={17} /> {t('My Courses', 'دوراتي')}
+          </Link>
+          <Link to="/student/tools" className="nat-rail-link">
+            <Award size={17} /> {t('Study Tools', 'أدوات المذاكرة')}
+          </Link>
+          <Link to="/profile" className="nat-rail-link">
+            <Settings size={17} /> {t('Settings', 'الإعدادات')}
+          </Link>
         </div>
-        <div style={{ minWidth: '240px' }}>
-          <div style={{ fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.3rem' }}>
-            {t('Course Completion:', 'نسبة الإتمام:')} {Math.round(data?.enrollment?.progressPct ?? 0)}%
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${data?.enrollment?.progressPct ?? 0}%` }} />
-          </div>
+        <div style={{ display: 'grid', gap: '0.35rem' }}>
+          <Link to="/contact" className="nat-rail-link">
+            <MessageSquare size={17} /> {t('Help', 'المساعدة')}
+          </Link>
         </div>
-      </div>
+      </aside>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(290px, 1fr)', gap: '1.25rem', alignItems: 'start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {activeLesson && (
-            <div className="card">
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '1rem',
-                  flexWrap: 'wrap',
-                  gap: '0.75rem',
-                }}
+      {/* 2. Center Learning Stage */}
+      <main className="nat-player-stage">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
+          <div style={{ fontSize: '0.88rem', color: 'var(--muted)' }}>
+            <Link to="/student" style={{ color: 'var(--nat-navy)', fontWeight: 700, textDecoration: 'none' }}>
+              {t('My Courses', 'دوراتي')}
+            </Link>{' '}
+            / <span>{lang === 'ar' ? course?.titleAr : course?.titleEn}</span>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {course?.instructorId && (
+              <button
+                type="button"
+                className="btn btn-outline lp-btn-sm"
+                onClick={() => openDirectChat({ participantId: course.instructorId, courseId: course.id })}
               >
-                <h3 style={{ margin: 0 }}>{lang === 'ar' ? activeLesson.titleAr : activeLesson.titleEn}</h3>
-                <button
-                  className="btn btn-mint"
-                  onClick={() => completeLessonMutation.mutate(activeLesson.id)}
-                  disabled={completeLessonMutation.isPending}
-                >
-                  <CheckCircle2 size={16} /> {t('Mark Lesson Complete', 'إتمام الدرس')}
-                </button>
+                <MessageSquare size={14} /> {t('Ask Teacher', 'اسأل المعلم')}
+              </button>
+            )}
+            {activeLesson && (
+              <button
+                type="button"
+                className="btn btn-mint lp-btn-sm"
+                onClick={() => completeLessonMutation.mutate(activeLesson.id)}
+                disabled={completeLessonMutation.isPending}
+              >
+                <CheckCircle2 size={15} /> {t('Mark Complete', 'إتمام الدرس')}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {activeLesson && (
+          <>
+            <h1 style={{ margin: '0 0 1rem', fontSize: '1.45rem', color: 'var(--text)' }}>
+              {lang === 'ar' ? activeLesson.titleAr : activeLesson.titleEn}
+            </h1>
+
+            {/* Video / Coding Stage */}
+            {(activeLesson.type === 'CODING' || showPlayground) && (
+              <div style={{ marginBottom: '1rem', padding: '1rem', borderRadius: '14px', border: '1px solid var(--border)', background: '#0B0E1D', color: '#E2E8F0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#F7931E' }}>
+                    <Terminal size={14} style={{ verticalAlign: 'middle' }} /> {t('Interactive Code Runner', 'نافذة تشغيل الكود')}
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <select
+                      className="select"
+                      style={{ width: 'auto', padding: '0.25rem 0.6rem', fontSize: '0.78rem', background: '#141933', color: '#fff', borderColor: '#2D3559' }}
+                      value={sandboxLang}
+                      onChange={(e) => setSandboxLang(e.target.value as RunnerLang)}
+                    >
+                      {courseLangOptions.map((langKey) => (
+                        <option key={langKey} value={langKey}>{RUNNER_TEMPLATES[langKey].label}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-primary lp-btn-sm"
+                      disabled={runCodeMutation.isPending}
+                      onClick={() => runCodeMutation.mutate({ language: sandboxLang, code: codeInput || activeLesson.starterCode || '' })}
+                    >
+                      <Play size={13} /> {t('Run Code', 'تشغيل')}
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  className="textarea"
+                  rows={7}
+                  spellCheck={false}
+                  style={{ fontFamily: 'monospace', background: '#070914', color: '#F8FAFC', borderColor: '#1E293B', direction: 'ltr', textAlign: 'left' }}
+                  value={codeInput || activeLesson.starterCode || ''}
+                  onChange={(e) => setCodeInput(e.target.value)}
+                />
+                {htmlPreviewDoc && (
+                  <iframe title="Live Code Preview" sandbox="allow-scripts" srcDoc={htmlPreviewDoc} style={{ marginTop: '0.75rem', width: '100%', minHeight: '140px', borderRadius: '10px', border: '1px solid #334155', background: '#FFFFFF' }} />
+                )}
+                {sandboxOutput && (
+                  <pre style={{ marginTop: '0.75rem', marginBottom: 0, padding: '0.85rem', borderRadius: '10px', background: '#10152B', color: '#25D9C3', fontSize: '0.84rem', whiteSpace: 'pre-wrap', direction: 'ltr', textAlign: 'left' }}>
+                    {sandboxOutput}
+                  </pre>
+                )}
               </div>
+            )}
 
-              {(activeLesson.type === 'CODING' || showPlayground) && (
-                <div style={{ marginTop: activeLesson.type === 'CODING' ? 0 : '1rem', padding: '1rem', borderRadius: '14px', border: '1px solid var(--border)', background: '#0B0E1D', color: '#E2E8F0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#25D9C3' }}>
-                      <Terminal size={14} style={{ verticalAlign: 'middle' }} />{' '}
-                      {t('CODLY Interactive Code Runner', 'نافذة تجربة وتشغيل الكود المباشرة')}
-                    </div>
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                      <select
-                        className="select"
-                        style={{ width: 'auto', padding: '0.25rem 0.6rem', fontSize: '0.78rem', background: '#141933', color: '#fff', borderColor: '#2D3559' }}
-                        value={sandboxLang}
-                        onChange={(e) => {
-                          const nextLang = e.target.value as RunnerLang;
-                          const prevDefault = RUNNER_TEMPLATES[sandboxLang]?.starter;
-                          setSandboxLang(nextLang);
-                          if (!codeInput.trim() || codeInput.trim() === prevDefault?.trim()) {
-                            setCodeInput(RUNNER_TEMPLATES[nextLang].starter);
-                          }
-                          setHtmlPreviewDoc('');
-                          setSandboxOutput('');
-                        }}
-                      >
-                        {courseLangOptions.map((langKey) => (
-                          <option key={langKey} value={langKey}>
-                            {RUNNER_TEMPLATES[langKey].label}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        className="btn btn-primary lp-btn-sm"
-                        disabled={runCodeMutation.isPending}
-                        onClick={() =>
-                          runCodeMutation.mutate({
-                            language: sandboxLang,
-                            code: codeInput || activeLesson.starterCode || '',
-                          })
-                        }
-                      >
-                        <Play size={13} />{' '}
-                        {runCodeMutation.isPending ? t('Running...', 'جاري التشغيل...') : t('Run Code', 'تشغيل الكود')}
-                      </button>
-                      {(sandboxOutput || htmlPreviewDoc) && (
-                        <button
-                          type="button"
-                          className="btn btn-outline lp-btn-sm"
-                          style={{ color: '#94A3B8', borderColor: '#334155' }}
-                          onClick={() => {
-                            setSandboxOutput('');
-                            setHtmlPreviewDoc('');
-                          }}
-                        >
-                          {t('Clear', 'مسح')}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <textarea
-                    className="textarea"
-                    rows={8}
-                    spellCheck={false}
-                    style={{ fontFamily: 'monospace', background: '#070914', color: '#F8FAFC', borderColor: '#1E293B', direction: 'ltr', textAlign: 'left' }}
-                    value={codeInput || activeLesson.starterCode || ''}
-                    onChange={(e) => setCodeInput(e.target.value)}
-                  />
-                  {htmlPreviewDoc && (
+            {(activeLesson.videoUrl || activeLesson.type !== 'CODING') && (
+              <div style={{ position: 'relative', borderRadius: '16px', overflow: 'hidden', background: '#0B1124', marginBottom: '1.25rem', boxShadow: '0 12px 32px rgba(23, 37, 84, 0.14)' }} onContextMenu={(e) => e.preventDefault()}>
+                {activeLesson.videoUrl ? (() => {
+                  const ytMatch = /(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(String(activeLesson.videoUrl));
+                  return ytMatch ? (
                     <iframe
-                      title="Live Code Preview"
-                      sandbox="allow-scripts"
-                      srcDoc={htmlPreviewDoc}
-                      style={{
-                        marginTop: '0.75rem',
-                        width: '100%',
-                        minHeight: '150px',
-                        borderRadius: '10px',
-                        border: '1px solid #334155',
-                        background: '#FFFFFF',
-                      }}
+                      title={activeLesson.titleEn || 'Lesson Video'}
+                      src={`https://www.youtube.com/embed/${ytMatch[1]}`}
+                      style={{ width: '100%', height: '420px', border: 'none', display: 'block' }}
+                      allowFullScreen
                     />
-                  )}
-                  {sandboxOutput && (
-                    <pre
-                      style={{
-                        marginTop: '0.75rem',
-                        marginBottom: 0,
-                        padding: '0.85rem',
-                        borderRadius: '10px',
-                        background: '#10152B',
-                        color: sandboxOutput.startsWith('❌') ? '#F87171' : '#25D9C3',
-                        fontSize: '0.84rem',
-                        whiteSpace: 'pre-wrap',
-                        direction: 'ltr',
-                        textAlign: 'left',
-                      }}
-                    >
-                      {sandboxOutput}
-                    </pre>
-                  )}
-                </div>
-              )}
-
-              {(activeLesson.videoUrl || activeLesson.type !== 'CODING') && (
-                <>
-                  <div className="card-featured-dark" style={{ padding: '1.5rem', position: 'relative', overflow: 'hidden', marginTop: activeLesson.type === 'CODING' ? '1rem' : 0 }} onContextMenu={(e) => e.preventDefault()}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <span className="badge badge-mint">{activeLesson.type} LESSON</span>
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                      {activeLesson.type !== 'CODING' && (
-                        <button
-                          type="button"
-                          className="btn btn-outline lp-btn-sm"
-                          style={{ color: '#25D9C3', borderColor: 'rgba(37,217,195,0.4)' }}
-                          onClick={() => setShowPlayground((s) => !s)}
-                        >
-                          <Terminal size={13} /> {showPlayground ? t('Hide Code Window', 'إخفاء نافذة الكود') : t('Try Code Window', 'تجربة الكود هنا')}
-                        </button>
-                      )}
-                      <span className="badge badge-purple" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                        <ShieldCheck size={13} /> {t('Download-Protected Stream', 'بث محمي ضد التحميل')}
-                      </span>
-                    </div>
+                  ) : (
+                    <video
+                      controls
+                      controlsList="nodownload noplaybackrate"
+                      disablePictureInPicture
+                      onPlay={(e) => trackVideoEvent('PLAY', e.currentTarget.currentTime)}
+                      onPause={(e) => trackVideoEvent('PAUSE', e.currentTarget.currentTime)}
+                      onEnded={(e) => trackVideoEvent('ENDED', e.currentTarget.duration)}
+                      style={{ width: '100%', maxHeight: '420px', display: 'block' }}
+                      src={activeLesson.videoUrl}
+                    />
+                  );
+                })() : (
+                  <div style={{ padding: '3.25rem 1.5rem', textAlign: 'center', color: '#CBD5E1' }}>
+                    <Video size={32} color="#F7931E" style={{ marginBottom: '0.5rem' }} />
+                    <div style={{ fontWeight: 700 }}>{t('No video uploaded for this lesson yet', 'لم يتم رفع فيديو لهذا الدرس بعد')}</div>
                   </div>
-                  {activeLesson.videoUrl ? (() => {
-                    const ytMatch = /(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(String(activeLesson.videoUrl));
-                    return (
-                    <div style={{ position: 'relative', borderRadius: '12px', overflow: 'hidden', background: '#050814' }}>
-                      {ytMatch ? (
-                        <iframe
-                          title={activeLesson.titleEn || 'Lesson Video'}
-                          src={`https://www.youtube.com/embed/${ytMatch[1]}`}
-                          style={{ width: '100%', height: '380px', border: 'none', display: 'block' }}
-                          allowFullScreen
-                        />
-                      ) : (
-                        <video
-                          controls
-                          controlsList="nodownload noplaybackrate"
-                          disablePictureInPicture
-                          onContextMenu={(e) => e.preventDefault()}
-                          style={{ width: '100%', maxHeight: '380px', display: 'block' }}
-                          src={activeLesson.videoUrl}
-                        />
-                      )}
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: '12px',
-                          insetInlineEnd: '14px',
-                          fontSize: '0.72rem',
-                          color: 'rgba(255,255,255,0.45)',
-                          pointerEvents: 'none',
-                          userSelect: 'none',
-                          fontWeight: 700,
-                        }}
-                      >
-                        {user?.email || 'CODLY PROTECTED'}
-                      </div>
-                    </div>
-                    );
-                  })() : activeLesson.type === 'VIDEO' ? (
-                    <div
-                      style={{
-                        borderRadius: '12px',
-                        padding: '2.25rem 1.25rem',
-                        background: '#050814',
-                        border: '1px dashed rgba(148,163,184,0.35)',
-                        textAlign: 'center',
-                        color: '#CBD5E1',
-                        marginBottom: '0.5rem',
-                      }}
-                    >
-                      <Video size={28} style={{ color: '#25D9C3', marginBottom: '0.5rem' }} />
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
-                        {t('No video uploaded for this lesson yet', 'لم يتم رفع فيديو لهذا الدرس بعد')}
-                      </div>
-                      <div style={{ fontSize: '0.8rem', color: '#94A3B8', marginTop: '0.25rem' }}>
-                        {t('Check other lessons in the Curriculum or ask your instructor.', 'تحقق من الدروس الأخرى في المنهج أو تواصل مع المدرس.')}
-                      </div>
-                    </div>
-                  ) : null}
-                  <p style={{ lineHeight: 1.75, color: '#E2E8F8', margin: activeLesson.videoUrl || activeLesson.type === 'VIDEO' ? '0.9rem 0 0' : 0 }}>
-                    {activeLesson.contentMarkdown ||
-                      t(
-                        'Interactive lesson stream active. Review the concepts and mark complete to sync your progress.',
-                        'بث الدرس التفاعلي نشط. راجع المفاهيم ثم اضغط على إتمام الدرس لمزامنة تقدمك.'
-                      )}
-                  </p>
+                )}
+                <div style={{ position: 'absolute', top: '12px', insetInlineEnd: '14px', fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', pointerEvents: 'none', userSelect: 'none', fontWeight: 700 }}>
+                  {user?.email || 'nat3lm'}
                 </div>
-                </>
-              )}
+              </div>
+            )}
 
-              {/* Downloadable PDFs & Lesson Materials */}
-              {(activeLesson.resources ?? []).length > 0 && (
-                <div style={{ marginTop: '1rem', padding: '0.9rem', borderRadius: '12px', background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-                  <strong style={{ display: 'block', marginBottom: '0.55rem' }}>
-                    <FileText size={15} style={{ verticalAlign: 'middle' }} />{' '}
-                    {t('Downloadable PDFs & Materials', 'ملفات PDF والمواد التعليمية')}
-                  </strong>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
+            {/* Tabs below video: Description | Resources | Notes | Quizzes & Tasks */}
+            <div className="nat-tabs-bar" role="tablist">
+              {(
+                [
+                  { id: 'description', en: 'Description', ar: 'الوصف' },
+                  { id: 'resources', en: `Resources (${(activeLesson.resources ?? []).length})`, ar: `المرفقات (${(activeLesson.resources ?? []).length})` },
+                  { id: 'notes', en: `Notes (${(activeLesson.notes ?? []).length})`, ar: `الملاحظات (${(activeLesson.notes ?? []).length})` },
+                  { id: 'tasks', en: 'Quizzes & Tasks', ar: 'الاختبارات والواجبات' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={playerTab === tab.id}
+                  className={`nat-tab-btn${playerTab === tab.id ? ' is-active' : ''}`}
+                  onClick={() => setPlayerTab(tab.id)}
+                >
+                  {lang === 'ar' ? tab.ar : tab.en}
+                </button>
+              ))}
+            </div>
+
+            {playerTab === 'description' && (
+              <div style={{ lineHeight: 1.8, color: 'var(--text)' }}>
+                <p style={{ marginTop: 0 }}>
+                  {activeLesson.contentMarkdown ||
+                    (lang === 'ar' ? course?.descriptionAr || course?.descriptionEn : course?.descriptionEn || course?.descriptionAr) ||
+                    t('Review the lesson concepts carefully and test your understanding with the linked quiz.', 'راجع مفاهيم الدرس بعناية واختبر فهمك عبر الاختبار المرفق.')}
+                </p>
+              </div>
+            )}
+
+            {playerTab === 'resources' && (
+              <div>
+                {(activeLesson.resources ?? []).length === 0 ? (
+                  <div className="nat-empty-state">{t('No downloadable resources for this lesson.', 'لا توجد مرفقات لهذا الدرس.')}</div>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
                     {(activeLesson.resources ?? []).map((res: Record<string, any>) => (
-                      <a
-                        key={res.id}
-                        href={res.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-outline lp-btn-sm"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-                      >
+                      <a key={res.id} href={res.url} target="_blank" rel="noreferrer" className="btn btn-outline lp-btn-sm">
                         <Download size={14} /> {res.title} ({res.type})
                       </a>
                     ))}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
+            )}
 
-              <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-                <strong>{t('Personal Lesson Notes', 'ملاحظاتك الشخصية على الدرس')}</strong>
-                <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.5rem' }}>
+            {playerTab === 'notes' && (
+              <div>
+                <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '0.85rem' }}>
                   <input
                     className="input"
                     placeholder={t('Write a note for this lesson...', 'اكتب ملاحظة لهذا الدرس...')}
@@ -1468,7 +1429,7 @@ export const CoursePlayerPage: React.FC = () => {
                     onChange={(e) => setNoteText(e.target.value)}
                   />
                   <button
-                    className="btn btn-outline"
+                    className="btn btn-primary"
                     disabled={saveNoteMutation.isPending || !noteText.trim()}
                     onClick={() => noteText.trim() && saveNoteMutation.mutate(activeLesson.id)}
                   >
@@ -1476,291 +1437,252 @@ export const CoursePlayerPage: React.FC = () => {
                   </button>
                 </div>
                 {(activeLesson.notes ?? []).map((n: Record<string, any>) => (
-                  <div
-                    key={n.id}
-                    style={{
-                      marginTop: '0.5rem',
-                      fontSize: '0.85rem',
-                      padding: '0.55rem',
-                      background: 'var(--surface-alt)',
-                      borderRadius: '10px',
-                    }}
-                  >
+                  <div key={n.id} style={{ marginTop: '0.5rem', fontSize: '0.88rem', padding: '0.65rem 0.85rem', background: 'var(--surface-alt)', borderRadius: '10px' }}>
                     {n.content}
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Full Course Overview, Objectives & Study Materials */}
-          {course && (() => {
-            const objList: string[] =
-              lang === 'ar'
-                ? Array.isArray(course.objectivesAr) && course.objectivesAr.length > 0
-                  ? course.objectivesAr
-                  : course.objectivesEn || []
-                : course.objectivesEn || [];
-            const allResources = allLessons.flatMap((l: any) => l.resources || []);
-            const instName =
-              course.instructor?.profile?.displayName ||
-              `${course.instructor?.profile?.firstName || ''} ${course.instructor?.profile?.lastName || ''}`.trim() ||
-              course.instructor?.email;
-            return (
-              <div className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.6rem' }}>
-                  <h3 style={{ margin: 0 }}>{t('Course Overview & Materials', 'تفاصيل الدورة والمواد التعليمية')}</h3>
-                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                    {course.category && (
-                      <span className="badge badge-purple">
-                        {lang === 'ar' ? course.category.nameAr : course.category.nameEn}
-                      </span>
-                    )}
-                    {course.level && <span className="badge badge-cyan">{course.level}</span>}
-                  </div>
-                </div>
-                {(course.subtitleEn || course.subtitleAr) && (
-                  <p style={{ fontWeight: 600, margin: '0 0 0.45rem' }}>
-                    {lang === 'ar' ? course.subtitleAr || course.subtitleEn : course.subtitleEn || course.subtitleAr}
-                  </p>
-                )}
-                {(course.descriptionEn || course.descriptionAr) && (
-                  <p style={{ color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.65, margin: '0 0 0.85rem' }}>
-                    {lang === 'ar' ? course.descriptionAr || course.descriptionEn : course.descriptionEn || course.descriptionAr}
-                  </p>
-                )}
-                {instName && (
-                  <div style={{ fontSize: '0.84rem', color: 'var(--muted)', marginBottom: '0.85rem' }}>
-                    <strong>{t('Instructor:', 'المدرب:')}</strong> {instName}
-                  </div>
-                )}
-                {objList.length > 0 && (
-                  <div style={{ marginBottom: allResources.length > 0 ? '0.9rem' : 0 }}>
-                    <strong style={{ display: 'block', fontSize: '0.88rem', marginBottom: '0.45rem' }}>
-                      {t('What you will learn', 'ماذا ستتعلم في هذه الدورة')}
-                    </strong>
-                    <div className="grid-2" style={{ gap: '0.4rem 1rem' }}>
-                      {objList.map((obj, i) => (
-                        <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem', fontSize: '0.84rem' }}>
-                          <CheckCircle2 size={14} color="#25D9C3" style={{ flexShrink: 0, marginTop: '0.18rem' }} />
-                          <span>{obj}</span>
+            {playerTab === 'tasks' && (
+              <div className="grid-2">
+                <div className="card">
+                  <h3 style={{ marginTop: 0 }}>{t('Course Quizzes', 'الاختبارات')}</h3>
+                  {(course?.quizzes ?? []).map((quiz: Record<string, any>) => (
+                    <div key={quiz.id} style={{ marginBottom: '1rem' }}>
+                      <strong>{lang === 'ar' ? quiz.titleAr : quiz.titleEn}</strong>
+                      {(quiz.questions ?? []).map((q: Record<string, any>) => (
+                        <div key={q.id} style={{ marginTop: '0.6rem', fontSize: '0.88rem' }}>
+                          <div>{lang === 'ar' ? q.promptAr || q.promptEn : q.promptEn}</div>
+                          {(q.options ?? []).map((opt: Record<string, any>) => (
+                            <label key={opt.id} style={{ display: 'block', marginTop: '0.3rem' }}>
+                              <input type="radio" name={q.id} onChange={() => setQuizAnswers({ ...quizAnswers, [q.id]: { optionId: opt.id } })} />{' '}
+                              {lang === 'ar' ? opt.textAr || opt.textEn : opt.textEn}
+                            </label>
+                          ))}
                         </div>
                       ))}
-                    </div>
-                  </div>
-                )}
-                {allResources.length > 0 && (
-                  <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
-                    <strong style={{ display: 'block', fontSize: '0.88rem', marginBottom: '0.5rem' }}>
-                      {t('All Course PDFs & Resources', 'جميع ملفات PDF ومصادر الدورة')}
-                    </strong>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      {allResources.map((res: any) => (
-                        <a
-                          key={res.id}
-                          href={res.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn-outline lp-btn-sm"
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-                        >
-                          <Download size={13} /> {res.title}
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          <div className="grid-2">
-            <div className="card">
-              <h3 style={{ marginTop: 0 }}>{t('Course Quizzes', 'الاختبارات التقييمية')}</h3>
-              {(course?.quizzes ?? []).map((quiz: Record<string, any>) => (
-                <div key={quiz.id} style={{ marginBottom: '1rem' }}>
-                  <strong>{lang === 'ar' ? quiz.titleAr : quiz.titleEn}</strong>
-                  {(quiz.questions ?? []).map((q: Record<string, any>) => (
-                    <div key={q.id} style={{ marginTop: '0.6rem', fontSize: '0.88rem' }}>
-                      <div>{lang === 'ar' ? q.promptAr || q.promptEn : q.promptEn}</div>
-                      {(q.options ?? []).map((opt: Record<string, any>) => (
-                        <label key={opt.id} style={{ display: 'block', marginTop: '0.3rem' }}>
-                          <input
-                            type="radio"
-                            name={q.id}
-                            onChange={() => setQuizAnswers({ ...quizAnswers, [q.id]: { optionId: opt.id } })}
-                          />{' '}
-                          {lang === 'ar' ? opt.textAr || opt.textEn : opt.textEn}
-                        </label>
-                      ))}
-                    </div>
-                  ))}
-                  <button
-                    className="btn btn-primary"
-                    style={{ marginTop: '0.75rem' }}
-                    disabled={submitQuizMutation.isPending}
-                    onClick={() => submitQuizMutation.mutate(quiz.id)}
-                  >
-                    {submitQuizMutation.isPending ? t('Submitting...', 'جاري الإرسال...') : t('Submit Quiz', 'إرسال الإجابات')}
-                  </button>
-                  {quiz.attempts?.[0] && (
-                    <span className="badge badge-mint" style={{ marginInlineStart: '0.6rem' }}>
-                      {t('Best Score:', 'النتيجة:')} {quiz.attempts[0].scorePct}%
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            <div className="card">
-              <h3 style={{ marginTop: 0 }}>{t('Assignments', 'الواجبات العملية')}</h3>
-              {(course?.assignments ?? []).map((asg: Record<string, any>) => (
-                <div key={asg.id}>
-                  <strong>{lang === 'ar' ? asg.titleAr : asg.titleEn}</strong>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>{asg.instructions}</p>
-                  <input
-                    className="input"
-                    placeholder={t('Paste GitHub repo or solution URL...', 'أدخل رابط الحل أو مستودع GitHub...')}
-                    value={assignmentLink}
-                    onChange={(e) => setAssignmentLink(e.target.value)}
-                  />
-                  <button
-                    className="btn btn-primary"
-                    style={{ marginTop: '0.6rem' }}
-                    disabled={submitAssignmentMutation.isPending || !assignmentLink.trim()}
-                    onClick={() => assignmentLink.trim() && submitAssignmentMutation.mutate(asg.id)}
-                  >
-                    <Send size={14} />{' '}
-                    {submitAssignmentMutation.isPending ? t('Submitting...', 'جاري التسليم...') : t('Submit Assignment', 'تسليم الواجب')}
-                  </button>
-                  {asg.submissions?.[0] && (
-                    <div style={{ marginTop: '0.65rem', fontSize: '0.85rem' }}>
-                      <span className="badge badge-purple">{asg.submissions[0].status}</span>
-                      {asg.submissions[0].grade && (
-                        <strong style={{ marginInlineStart: '0.5rem' }}>
-                          {t('Grade:', 'الدرجة:')} {asg.submissions[0].grade.score}/{asg.maxScore}
-                        </strong>
+                      <button className="btn btn-primary" style={{ marginTop: '0.75rem' }} disabled={submitQuizMutation.isPending} onClick={() => submitQuizMutation.mutate(quiz.id)}>
+                        {submitQuizMutation.isPending ? t('Submitting...', 'جاري الإرسال...') : t('Submit Quiz', 'إرسال الإجابات')}
+                      </button>
+                      {quiz.attempts?.[0] && (
+                        <span className="nat-badge" style={{ marginInlineStart: '0.6rem' }}>
+                          {t('Best Score:', 'النتيجة:')} {quiz.attempts[0].scorePct}%
+                        </span>
                       )}
                     </div>
-                  )}
+                  ))}
                 </div>
-              ))}
+
+                <div className="card">
+                  <h3 style={{ marginTop: 0 }}>{t('Assignments', 'الواجبات')}</h3>
+                  {(course?.assignments ?? []).map((asg: Record<string, any>) => (
+                    <div key={asg.id} style={{ marginBottom: '1rem' }}>
+                      <strong>{lang === 'ar' ? asg.titleAr : asg.titleEn}</strong>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>{asg.instructions}</p>
+                      <input className="input" placeholder={t('Paste solution link...', 'أدخل رابط الحل...')} value={assignmentLink} onChange={(e) => setAssignmentLink(e.target.value)} />
+                      <button className="btn btn-primary" style={{ marginTop: '0.6rem' }} disabled={submitAssignmentMutation.isPending || !assignmentLink.trim()} onClick={() => assignmentLink.trim() && submitAssignmentMutation.mutate(asg.id)}>
+                        <Send size={14} /> {t('Submit Assignment', 'تسليم الواجب')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {/* 3. Right Lesson Navigator + Progress & Teacher */}
+      <aside className="nat-lesson-nav" aria-label={t('Lesson Navigator', 'فهرس الدروس')}>
+        <div>
+          <h3 style={{ marginTop: 0, marginBottom: '0.75rem', fontSize: '1.05rem', color: 'var(--text)' }}>
+            {t('Lesson Navigator', 'فهرس الدروس')}
+          </h3>
+          {(course?.sections ?? []).some((sec: Record<string, any>) => extractTermFromTitle(sec.titleEn, sec.titleAr) !== null) && (() => {
+            const schoolTerm = getActiveSchoolTerm();
+            return (
+              <>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    padding: '0.42rem 0.6rem',
+                    marginBottom: '0.6rem',
+                    borderRadius: '10px',
+                    background: 'rgba(32, 43, 112, 0.06)',
+                    border: '1px solid rgba(32, 43, 112, 0.14)',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    color: '#202B70',
+                  }}
+                >
+                  <Lock size={12} style={{ flexShrink: 0 }} />
+                  <span>
+                    {schoolTerm.activeTerm === 1
+                      ? t('Active: Term 1 · Term 2 locked until Feb 7', 'المفعل: الترم الأول · الترم الثاني مغلق حتى 7 فبراير')
+                      : t('Active: Term 2 · Term 1 is now closed', 'المفعل: الترم الثاني · الترم الأول مغلق الآن')}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.85rem', flexWrap: 'wrap' }}>
+                  {([
+                    { id: 'all', en: 'All Terms', ar: 'كل الترمين' },
+                    { id: 1, en: 'Term 1', ar: 'الترم الأول' },
+                    { id: 2, en: 'Term 2', ar: 'الترم الثاني' },
+                  ] as const).map((tab) => {
+                    const isActive = selectedTerm === tab.id;
+                    const isTabLocked = tab.id === schoolTerm.lockedTerm;
+                    return (
+                      <button
+                        key={String(tab.id)}
+                        type="button"
+                        onClick={() => setSelectedTerm(tab.id)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          padding: '0.28rem 0.62rem',
+                          borderRadius: '999px',
+                          border: isActive ? '1px solid #202B70' : '1px solid #E5E8F0',
+                          background: isActive ? '#202B70' : '#F7F8FC',
+                          color: isActive ? '#FFFFFF' : isTabLocked ? '#8A92A8' : '#4E5773',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {isTabLocked && <Lock size={10} />}
+                        {lang === 'ar' ? tab.ar : tab.en}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()}
+          {(course?.sections ?? [])
+            .filter((sec: Record<string, any>) => {
+              if (selectedTerm === 'all') return true;
+              const term = extractTermFromTitle(sec.titleEn, sec.titleAr);
+              return term === null || term === selectedTerm;
+            })
+            .map((sec: Record<string, any>, sIdx: number) => {
+              const secTerm = extractTermFromTitle(sec.titleEn, sec.titleAr);
+              const schoolTerm = getActiveSchoolTerm();
+              const isTermLocked = secTerm !== null && secTerm === schoolTerm.lockedTerm;
+              const rawSecTitle = lang === 'ar' ? sec.titleAr : sec.titleEn;
+              return (
+            <div key={sec.id} style={{ marginBottom: '1rem', ...(isTermLocked ? { opacity: 0.72 } : {}) }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', fontWeight: 700, fontSize: '0.86rem', color: 'var(--text)', marginBottom: '0.4rem' }}>
+                {secTerm && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.2rem',
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      padding: '0.08rem 0.4rem',
+                      borderRadius: '999px',
+                      background: isTermLocked
+                        ? 'rgba(100, 116, 139, 0.14)'
+                        : secTerm === 1
+                        ? 'rgba(32, 43, 112, 0.1)'
+                        : 'rgba(247, 147, 30, 0.14)',
+                      color: isTermLocked ? '#64748B' : secTerm === 1 ? '#202B70' : '#C26606',
+                    }}
+                  >
+                    {isTermLocked && <Lock size={9} />}
+                    {secTerm === 1 ? t('Term 1', 'الترم الأول') : t('Term 2', 'الترم الثاني')}
+                    {isTermLocked ? ` · ${t('Locked', 'مغلق')}` : ''}
+                  </span>
+                )}
+                <span>{sIdx + 1}.0 {stripTermPrefix(rawSecTitle || '')}</span>
+              </div>
+              <div style={{ display: 'grid', gap: '0.25rem' }}>
+                {(sec.lessons ?? []).map((les: Record<string, any>, lIdx: number) => {
+                  const isDone = Boolean(les.progress?.[0]?.isCompleted);
+                  const isCurrent = activeLesson?.id === les.id;
+                  const mins = Math.max(1, Math.round((les.durationSeconds || 300) / 60));
+                  return (
+                    <button
+                      key={les.id}
+                      type="button"
+                      className={`nat-nav-lesson-btn${isCurrent ? ' is-active' : ''}`}
+                      onClick={() => {
+                        if (isTermLocked) {
+                          showToast(
+                            secTerm === 2
+                              ? t('Term 2 is locked until the second school term begins (Feb 7).', 'الترم الثاني مغلق حالياً حتى بداية الترم الثاني بالمدارس (7 فبراير).')
+                              : t('Term 1 is closed because Term 2 has already started.', 'الترم الأول مغلق حالياً لأن الترم الثاني قد بدأ.')
+                          );
+                          return;
+                        }
+                        setSelectedLessonId(les.id);
+                        setCodeInput(les.starterCode || '');
+                        setSandboxOutput('');
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                        {isTermLocked ? (
+                          <Lock size={13} color="#64748B" style={{ flexShrink: 0 }} />
+                        ) : isDone ? (
+                          <CheckCircle2 size={16} color={isCurrent ? '#F7931E' : '#10B981'} style={{ flexShrink: 0 }} />
+                        ) : (
+                          <Play size={14} style={{ flexShrink: 0, opacity: 0.7 }} />
+                        )}
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {sIdx + 1}.{lIdx + 1} {lang === 'ar' ? les.titleAr : les.titleEn}
+                        </span>
+                      </span>
+                      <span style={{ fontSize: '0.75rem', opacity: 0.8, flexShrink: 0 }}>
+                        {String(mins).padStart(2, '0')}:00
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+              );
+            })}
+        </div>
+
+        {/* Bottom Course Progress & Teacher Card */}
+        <div style={{ paddingTop: '1rem', borderTop: '1px solid var(--border)', marginTop: '1rem' }}>
+          <strong style={{ display: 'block', fontSize: '0.9rem' }}>
+            {lang === 'ar' ? course?.titleAr : course?.titleEn}
+          </strong>
+          <div style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '0.25rem' }}>
+            {progressPct}% {t('completed', 'مكتمل')}
+          </div>
+          <div className="nat-progress-track">
+            <div className="nat-progress-fill" style={{ width: `${progressPct}%` }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginTop: '0.85rem' }}>
+            <div
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #202B70, #F7931E)',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 700,
+                fontSize: '0.82rem',
+              }}
+            >
+              {instInitials}
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{instName}</div>
+              <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>{t('Course Teacher', 'معلم المادة')}</div>
             </div>
           </div>
         </div>
-
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>{t('Curriculum', 'محتويات الدورة')}</h3>
-          {(course?.sections ?? []).map((sec: Record<string, any>) => (
-            <div key={sec.id} style={{ marginBottom: '1rem' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.4rem' }}>
-                {lang === 'ar' ? sec.titleAr : sec.titleEn}
-              </div>
-              {(sec.lessons ?? []).map((les: Record<string, any>) => {
-                const isDone = les.progress?.[0]?.isCompleted;
-                const isCurrent = activeLesson?.id === les.id;
-                return (
-                  <button
-                    key={les.id}
-                    onClick={() => {
-                      setSelectedLessonId(les.id);
-                      setCodeInput(les.starterCode || '');
-                      setSandboxOutput('');
-                    }}
-                    style={{
-                      width: '100%',
-                      textAlign: 'start',
-                      padding: '0.65rem 0.8rem',
-                      marginBottom: '0.4rem',
-                      borderRadius: '12px',
-                      border: isCurrent ? '1px solid #7657FF' : '1px solid var(--border)',
-                      background: isCurrent ? 'rgba(118,87,255,0.12)' : 'transparent',
-                      color: 'var(--text)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span style={{ fontSize: '0.85rem', fontWeight: isCurrent ? 700 : 500 }}>
-                      {lang === 'ar' ? les.titleAr : les.titleEn}
-                    </span>
-                    {isDone && <CheckCircle2 size={15} color="#25D9C3" />}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-
-          {/* Live Classes & Check-in */}
-          {(course?.liveSessions ?? []).length > 0 && (
-            <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-              <h4 style={{ margin: '0 0 0.6rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Video size={15} /> {t('Live Classes & Attendance', 'الحصص المباشرة والحضور')}
-              </h4>
-              {(course?.liveSessions ?? []).map((ses: Record<string, any>) => {
-                const attended = (ses.attendances ?? []).length > 0;
-                return (
-                  <div key={ses.id} style={{ padding: '0.65rem', borderRadius: '10px', border: '1px solid var(--border)', marginBottom: '0.5rem' }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.84rem' }}>{lang === 'ar' ? ses.titleAr : ses.titleEn}</div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--muted)', margin: '0.2rem 0 0.45rem' }}>
-                      {new Date(ses.startsAt).toLocaleString()} • {ses.provider}
-                    </div>
-                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                      <a href={ses.meetingUrl} target="_blank" rel="noreferrer" className="btn btn-outline lp-btn-sm">
-                        {t('Join', 'انضمام')}
-                      </a>
-                      <button
-                        type="button"
-                        className="btn btn-primary lp-btn-sm"
-                        disabled={attended}
-                        onClick={async () => {
-                          const res = await api.post(`/student/live-sessions/${ses.id}/checkin`);
-                          queryClient.invalidateQueries({ queryKey: ['course-player', slug] });
-                          queryClient.invalidateQueries({ queryKey: ['student-dashboard'] });
-                          if (res.data?.attendanceCertificate) {
-                            showToast(t('Attendance recorded & Certificate issued!', 'تم تسجيل الحضور وإصدار شهادة الحضور!'));
-                          } else {
-                            showToast(t('Attendance checked in!', 'تم تسجيل حضورك بنجاح!'));
-                          }
-                        }}
-                      >
-                        {attended ? t('Attended', 'تم الحضور') : t('Check In', 'تسجيل الحضور')}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Private Direct Message with Instructor */}
-          {course?.instructorId && (
-            <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-              <h4 style={{ margin: '0 0 0.5rem' }}>{t('Instructor Support', 'التواصل مع المدرس')}</h4>
-              <p style={{ margin: '0 0 0.75rem', fontSize: '0.82rem', color: 'var(--muted)' }}>
-                {t(
-                  'Have a question about this course? Start a private 1-on-1 chat with your instructor.',
-                  'هل لديك سؤال حول هذه الدورة؟ ابدأ محادثة خاصة مباشرة مع مدرس الدورة.'
-                )}
-              </p>
-              <button
-                type="button"
-                className="btn btn-primary lp-btn-sm"
-                style={{ width: '100%', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '0.4rem' }}
-                onClick={() =>
-                  openDirectChat({
-                    participantId: course.instructorId,
-                    courseId: course.id,
-                  })
-                }
-              >
-                <MessageSquare size={14} /> {t('Message Instructor', 'مراسلة المدرس')}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+      </aside>
     </div>
   );
 };

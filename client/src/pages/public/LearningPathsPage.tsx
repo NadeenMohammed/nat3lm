@@ -113,25 +113,25 @@ export const LearningPathsPage: React.FC = () => {
 
   const goalOptions: Array<{ id: GoalOption; labelEn: string; labelAr: string; descEn: string; descAr: string }> = [
     {
-      id: 'web',
-      labelEn: 'Build Web & SaaS Apps',
-      labelAr: 'بناء تطبيقات الويب وSaaS',
-      descEn: 'Frontend, backend APIs & databases',
-      descAr: 'واجهات أمامية وخلفية وقواعد بيانات',
+      id: 'kids',
+      labelEn: 'Preparatory Program',
+      labelAr: 'برنامج الإعدادي',
+      descEn: 'Grade 1–3 subject study plans',
+      descAr: 'خطط دراسة للصف الأول حتى الثالث',
     },
     {
       id: 'ai',
-      labelEn: 'Python, Data & AI',
-      labelAr: 'بايثون والبيانات والذكاء الاصطناعي',
-      descEn: 'Python foundations & ML models',
-      descAr: 'أساسيات بايثون ونماذج التعلم الآلي',
+      labelEn: 'Secondary Science',
+      labelAr: 'الثانوي العلمي',
+      descEn: 'Science and mathematics subjects',
+      descAr: 'المواد العلمية والرياضيات',
     },
     {
       id: 'mobile-design',
-      labelEn: 'Mobile Apps & UI/UX',
-      labelAr: 'تطبيقات الجوال وتصميم UI/UX',
-      descEn: 'Product design & React Native',
-      descAr: 'تصميم المنتجات وتطبيقات React Native',
+      labelEn: 'Secondary Literary',
+      labelAr: 'الثانوي الأدبي',
+      descEn: 'Arabic, English, history & geography',
+      descAr: 'العربية والإنجليزية والتاريخ والجغرافيا',
     },
     {
       id: 'cloud-sec',

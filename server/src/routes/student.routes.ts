@@ -25,7 +25,7 @@ studentRouter.get('/dashboard', async (req, res, next) => {
       promoBanner,
     ] = await Promise.all([
         prisma.enrollment.findMany({
-          where: { userId },
+          where: { userId, course: { status: 'PUBLISHED' } },
           include: {
             course: {
               include: {

@@ -504,6 +504,250 @@ print(greet("CODLY"))`,
     },
   });
 
+  const curriculumSubjects = [
+    {
+      slug: 'arabic',
+      nameEn: 'Arabic Language',
+      nameAr: 'اللغة العربية',
+      descriptionEn: 'Grammar, reading, literature, and writing for Egyptian school grades.',
+      descriptionAr: 'النحو والقراءة والأدب والتعبير لصفوف التعليم المصري.',
+      icon: 'BookOpen',
+      topics: [
+        { en: 'Grammar and language skills', ar: 'النحو والمهارات اللغوية' },
+        { en: 'Reading and literature', ar: 'القراءة والنصوص الأدبية' },
+        { en: 'Writing and exam practice', ar: 'التعبير والتدريب على الامتحان' },
+      ],
+    },
+    {
+      slug: 'english',
+      nameEn: 'English Language',
+      nameAr: 'اللغة الإنجليزية',
+      descriptionEn: 'Reading, grammar, vocabulary, and writing for Egyptian school grades.',
+      descriptionAr: 'القراءة والقواعد والمفردات والكتابة لصفوف التعليم المصري.',
+      icon: 'Languages',
+      topics: [
+        { en: 'Vocabulary and reading', ar: 'المفردات والقراءة' },
+        { en: 'Grammar in context', ar: 'القواعد في سياقها' },
+        { en: 'Writing and exam practice', ar: 'الكتابة والتدريب على الامتحان' },
+      ],
+    },
+    {
+      slug: 'mathematics',
+      nameEn: 'Mathematics',
+      nameAr: 'الرياضيات',
+      descriptionEn: 'Grade-aligned mathematics with worked examples and practice.',
+      descriptionAr: 'رياضيات مرتبطة بالصف مع أمثلة محلولة وتدريبات.',
+      icon: 'Sigma',
+      topics: [
+        { en: 'Core concepts and algebra', ar: 'المفاهيم الأساسية والجبر' },
+        { en: 'Geometry and measurement', ar: 'الهندسة والقياس' },
+        { en: 'Problem solving and review', ar: 'حل المسائل والمراجعة' },
+      ],
+    },
+    {
+      slug: 'science',
+      nameEn: 'Science',
+      nameAr: 'العلوم',
+      descriptionEn: 'Integrated science topics for preparatory school grades.',
+      descriptionAr: 'موضوعات العلوم المتكاملة للمرحلة الإعدادية.',
+      icon: 'Atom',
+      topics: [
+        { en: 'Matter and chemical change', ar: 'المادة والتغيرات الكيميائية' },
+        { en: 'Energy and physical systems', ar: 'الطاقة والأنظمة الفيزيائية' },
+        { en: 'Living organisms and environment', ar: 'الكائنات الحية والبيئة' },
+      ],
+    },
+    {
+      slug: 'physics',
+      nameEn: 'Physics',
+      nameAr: 'الفيزياء',
+      descriptionEn: 'Physics topics and practice for secondary school grades.',
+      descriptionAr: 'موضوعات الفيزياء وتدريباتها للمرحلة الثانوية.',
+      icon: 'Orbit',
+      topics: [
+        { en: 'Motion and mechanics', ar: 'الحركة والميكانيكا' },
+        { en: 'Electricity and circuits', ar: 'الكهرباء والدوائر' },
+        { en: 'Waves and exam practice', ar: 'الموجات والتدريب على الامتحان' },
+      ],
+    },
+    {
+      slug: 'chemistry',
+      nameEn: 'Chemistry',
+      nameAr: 'الكيمياء',
+      descriptionEn: 'Chemistry concepts and practice for secondary school grades.',
+      descriptionAr: 'مفاهيم الكيمياء وتدريباتها للمرحلة الثانوية.',
+      icon: 'FlaskConical',
+      topics: [
+        { en: 'Atomic structure and elements', ar: 'تركيب الذرة والعناصر' },
+        { en: 'Chemical bonding and reactions', ar: 'الروابط والتفاعلات الكيميائية' },
+        { en: 'Chemical calculations and review', ar: 'الحسابات الكيميائية والمراجعة' },
+      ],
+    },
+    {
+      slug: 'biology',
+      nameEn: 'Biology',
+      nameAr: 'الأحياء',
+      descriptionEn: 'Life science, cells, and organisms for secondary school grades.',
+      descriptionAr: 'علوم الحياة والخلايا والكائنات الحية للمرحلة الثانوية.',
+      icon: 'Leaf',
+      topics: [
+        { en: 'Cells and biological systems', ar: 'الخلايا والأنظمة الحيوية' },
+        { en: 'Genetics and inheritance', ar: 'الوراثة وانتقال الصفات' },
+        { en: 'Organisms and environment', ar: 'الكائنات الحية والبيئة' },
+      ],
+    },
+    {
+      slug: 'history',
+      nameEn: 'History',
+      nameAr: 'التاريخ',
+      descriptionEn: 'Egyptian and world history with source-based revision.',
+      descriptionAr: 'التاريخ المصري والعالمي مع مراجعة المصادر التاريخية.',
+      icon: 'Landmark',
+      topics: [
+        { en: 'Historical periods and events', ar: 'العصور والأحداث التاريخية' },
+        { en: 'People, society, and change', ar: 'الشخصيات والمجتمع والتغير' },
+        { en: 'Historical sources and review', ar: 'المصادر التاريخية والمراجعة' },
+      ],
+    },
+    {
+      slug: 'geography',
+      nameEn: 'Geography',
+      nameAr: 'الجغرافيا',
+      descriptionEn: 'Maps, people, places, and resources for Egyptian school grades.',
+      descriptionAr: 'الخرائط والسكان والأماكن والموارد لصفوف التعليم المصري.',
+      icon: 'Globe2',
+      topics: [
+        { en: 'Maps and physical geography', ar: 'الخرائط والجغرافيا الطبيعية' },
+        { en: 'Population and settlement', ar: 'السكان والعمران' },
+        { en: 'Resources and economic geography', ar: 'الموارد والجغرافيا الاقتصادية' },
+      ],
+    },
+  ];
+
+  const curriculumCategories: Record<string, { id: string }> = {};
+  for (const subject of curriculumSubjects) {
+    curriculumCategories[subject.slug] = await prisma.category.upsert({
+      where: { slug: subject.slug },
+      update: {
+        nameEn: subject.nameEn,
+        nameAr: subject.nameAr,
+        description: subject.descriptionEn,
+        icon: subject.icon,
+      },
+      create: {
+        slug: subject.slug,
+        nameEn: subject.nameEn,
+        nameAr: subject.nameAr,
+        description: subject.descriptionEn,
+        icon: subject.icon,
+      },
+    });
+  }
+
+  const curriculumGrades = [
+    { slug: 'first-preparatory', nameEn: '1st Preparatory', nameAr: 'الأول الإعدادي', price: 249, subjects: ['arabic', 'english', 'mathematics', 'science', 'history', 'geography'] },
+    { slug: 'second-preparatory', nameEn: '2nd Preparatory', nameAr: 'الثاني الإعدادي', price: 249, subjects: ['arabic', 'english', 'mathematics', 'science', 'history', 'geography'] },
+    { slug: 'third-preparatory', nameEn: '3rd Preparatory', nameAr: 'الثالث الإعدادي', price: 249, subjects: ['arabic', 'english', 'mathematics', 'science', 'history', 'geography'] },
+    { slug: 'first-secondary', nameEn: '1st Secondary', nameAr: 'الأول الثانوي', price: 399, subjects: ['arabic', 'english', 'mathematics', 'physics', 'chemistry', 'biology', 'history'] },
+    { slug: 'second-secondary', nameEn: '2nd Secondary', nameAr: 'الثاني الثانوي', price: 399, subjects: ['arabic', 'english', 'mathematics', 'physics', 'chemistry', 'biology', 'history'] },
+    { slug: 'third-secondary', nameEn: '3rd Secondary', nameAr: 'الثالث الثانوي', price: 499, subjects: ['arabic', 'english', 'mathematics', 'physics', 'chemistry', 'biology'] },
+  ];
+
+  const curriculumSubjectsBySlug = Object.fromEntries(curriculumSubjects.map((subject) => [subject.slug, subject]));
+  for (const grade of curriculumGrades) {
+    for (const subjectSlug of grade.subjects) {
+      const subject = curriculumSubjectsBySlug[subjectSlug];
+      const categoryId = curriculumCategories[subjectSlug].id;
+      const slug = `${grade.slug}-${subjectSlug}`;
+      const courseData = {
+        instructorId: users.INSTRUCTOR.id,
+        categoryId,
+        titleEn: `${grade.nameEn} ${subject.nameEn}`,
+        titleAr: `${subject.nameAr} - ${grade.nameAr}`,
+        subtitleEn: `${grade.nameEn} • 2026–2027 • First & Second Term`,
+        subtitleAr: `${grade.nameAr} • 2026–2027 • الترم الأول والثاني`,
+        descriptionEn: `A structured ${subject.nameEn} course for ${grade.nameEn}, organized by the Egyptian school grade and term. Study each topic through clear explanations, guided practice, and exam revision.`,
+        descriptionAr: `مقرر منظم في ${subject.nameAr} للصف ${grade.nameAr}، مرتب حسب الصف والترم. ادرس كل موضوع بشرح واضح وتدريب موجه ومراجعة للامتحان.`,
+        level: 'INTERMEDIATE' as const,
+        price: grade.price,
+        discountPrice: Math.max(99, grade.price - 100),
+        isFree: false,
+        isFeatured: true,
+        status: 'PUBLISHED' as const,
+        publishedAt: new Date(),
+        objectivesEn: [
+          `Understand the main ${subject.nameEn} topics for ${grade.nameEn}.`,
+          'Apply concepts through guided curriculum practice.',
+          'Review mistakes and prepare for term assessments.',
+        ],
+        objectivesAr: [
+          `فهم موضوعات ${subject.nameAr} الأساسية للصف ${grade.nameAr}.`,
+          'تطبيق المفاهيم من خلال تدريبات مرتبطة بالمنهج.',
+          'مراجعة الأخطاء والاستعداد لتقييمات الترم.',
+        ],
+      };
+
+      await prisma.course.upsert({
+        where: { slug },
+        update: courseData,
+        create: {
+          slug,
+          ...courseData,
+          sections: {
+            create: subject.topics.map((topic, index) => {
+              const sectionTitleEn = topic.en;
+              const sectionTitleAr = topic.ar;
+              return {
+                titleEn: sectionTitleEn,
+                titleAr: sectionTitleAr,
+                position: index + 1,
+                lessons: {
+                  create: [
+                    {
+                      titleEn: `Understand ${sectionTitleEn}`,
+                      titleAr: `شرح ${sectionTitleAr}`,
+                      type: 'TEXT',
+                      position: 1,
+                      durationSeconds: 1080,
+                      isFreePreview: index === 0,
+                      contentMarkdown: `## ${sectionTitleEn}\n\nKey ideas, examples, and a concise summary for ${grade.nameEn}.`,
+                    },
+                    {
+                      titleEn: 'Guided practice and exam-style questions',
+                      titleAr: 'تدريب موجه وأسئلة على نمط الامتحان',
+                      type: 'TEXT',
+                      position: 2,
+                      durationSeconds: 1200,
+                      contentMarkdown: `Practice questions and review prompts for ${sectionTitleEn}.`,
+                    },
+                  ],
+                },
+              };
+            }),
+          },
+        },
+      });
+    }
+  }
+
+  await prisma.course.updateMany({
+    where: {
+      slug: {
+        in: [
+          'full-stack-typescript-mastery',
+          'python-foundations-for-everyone',
+          'creative-logic-for-young-coders',
+          'react-native-mobile-apps',
+          'ethical-hacking-defense',
+          'docker-kubernetes-delivery',
+          'machine-learning-engineering',
+          'ui-ux-product-design',
+        ],
+      },
+    },
+    data: { status: 'DRAFT', isFeatured: false },
+  });
+
   // Assign TA to fullstackCourse
   await prisma.courseTA.upsert({
     where: { courseId_userId: { courseId: fullstackCourse.id, userId: users.TEACHING_ASSISTANT.id } },

@@ -25,6 +25,7 @@ import {
   Trash2,
   Users,
   Video,
+  X,
   XCircle,
 } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -259,16 +260,26 @@ export const InstructorHubPage: React.FC<{ initialSection?: string }> = ({ initi
   const [profileForm, setProfileForm] = useState({
     firstName: user?.profile?.firstName || '',
     lastName: user?.profile?.lastName || '',
-    occupation: user?.profile?.occupation || 'Principal Software Instructor',
+    occupation: user?.profile?.occupation || 'Egyptian Curriculum Teacher',
     bio: user?.profile?.bio || '',
+    avatarUrl: user?.profile?.avatarUrl || '',
+    phone: user?.phone || user?.profile?.phone || '',
+    schoolName: user?.profile?.schoolName || '',
+    grade: user?.profile?.grade || '',
+    schoolEmail: user?.profile?.schoolEmail || '',
   });
 
   useEffect(() => {
     setProfileForm({
       firstName: user?.profile?.firstName || '',
       lastName: user?.profile?.lastName || '',
-      occupation: user?.profile?.occupation || 'Principal Software Instructor',
+      occupation: user?.profile?.occupation || 'Egyptian Curriculum Teacher',
       bio: user?.profile?.bio || '',
+      avatarUrl: user?.profile?.avatarUrl || '',
+      phone: user?.phone || user?.profile?.phone || '',
+      schoolName: user?.profile?.schoolName || '',
+      grade: user?.profile?.grade || '',
+      schoolEmail: user?.profile?.schoolEmail || '',
     });
   }, [user]);
 
@@ -277,6 +288,14 @@ export const InstructorHubPage: React.FC<{ initialSection?: string }> = ({ initi
     queryKey: ['instructor-dashboard'],
     queryFn: async () => (await api.get('/instructor/dashboard')).data,
     refetchInterval: 15000,
+    retry: false,
+  });
+
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const { data: studentDetailsData } = useQuery({
+    queryKey: ['instructor-student-details', selectedStudentId],
+    queryFn: async () => (await api.get(`/instructor/students/${selectedStudentId}/details`)).data,
+    enabled: Boolean(selectedStudentId),
     retry: false,
   });
 
@@ -628,6 +647,11 @@ export const InstructorHubPage: React.FC<{ initialSection?: string }> = ({ initi
         firstName: profileForm.firstName,
         lastName: profileForm.lastName,
         bio: profileForm.bio,
+        avatarUrl: profileForm.avatarUrl,
+        phone: profileForm.phone,
+        schoolName: profileForm.schoolName,
+        grade: profileForm.grade,
+        schoolEmail: profileForm.schoolEmail,
       });
     },
     onSuccess: () => {
@@ -2596,7 +2620,14 @@ export const InstructorHubPage: React.FC<{ initialSection?: string }> = ({ initi
                             </td>
                             <td>{avgQuiz}</td>
                             <td>{attCount}</td>
-                            <td>
+                            <td style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => setSelectedStudentId(enr.userId || enr.user?.id)}
+                              >
+                                {t('See Details', 'عرض التفاصيل')}
+                              </button>
                               <button
                                 type="button"
                                 className="btn btn-outline btn-sm"
@@ -2694,6 +2725,47 @@ export const InstructorHubPage: React.FC<{ initialSection?: string }> = ({ initi
               }}
               style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
             >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                <div
+                  style={{
+                    width: '64px',
+                    height: '64px',
+                    borderRadius: '50%',
+                    overflow: 'hidden',
+                    background: 'linear-gradient(135deg, #202B70, #F7931E)',
+                    color: '#FFFFFF',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 800,
+                  }}
+                >
+                  {profileForm.avatarUrl ? (
+                    <img src={profileForm.avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    `${profileForm.firstName?.[0] || 'T'}${profileForm.lastName?.[0] || ''}`.toUpperCase()
+                  )}
+                </div>
+                <div>
+                  <label className="courses-filter-label">{t('Profile Picture', 'الصورة الشخصية')}</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 2 * 1024 * 1024) {
+                        showToast(t('Image must be under 2 MB', 'حجم الصورة يجب ألا يتجاوز 2 ميجابايت'));
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => setProfileForm((prev) => ({ ...prev, avatarUrl: String(reader.result || '') }));
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </div>
+              </div>
+
               <div className="grid-2">
                 <div>
                   <label className="courses-filter-label">{t('First Name', 'الاسم الأول')}</label>
@@ -2712,6 +2784,57 @@ export const InstructorHubPage: React.FC<{ initialSection?: string }> = ({ initi
                   />
                 </div>
               </div>
+
+              <div className="grid-2">
+                <div>
+                  <label className="courses-filter-label">{t('Phone Number', 'رقم الهاتف')}</label>
+                  <input
+                    className="input"
+                    placeholder="010xxxxxxxx"
+                    value={profileForm.phone}
+                    onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="courses-filter-label">{t('School Email (if available)', 'البريد الإلكتروني المدرسي (إن وجد)')}</label>
+                  <input
+                    className="input"
+                    type="email"
+                    placeholder="teacher@school.edu.eg"
+                    value={profileForm.schoolEmail}
+                    onChange={(e) => setProfileForm({ ...profileForm, schoolEmail: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="grid-2">
+                <div>
+                  <label className="courses-filter-label">{t('School Name', 'اسم المدرسة')}</label>
+                  <input
+                    className="input"
+                    placeholder={t('e.g. Nile Official School', 'مثال: مدرسة النيل الرسمية')}
+                    value={profileForm.schoolName}
+                    onChange={(e) => setProfileForm({ ...profileForm, schoolName: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="courses-filter-label">{t('Grade Taught', 'الصف الدراسي')}</label>
+                  <select
+                    className="select"
+                    value={profileForm.grade}
+                    onChange={(e) => setProfileForm({ ...profileForm, grade: e.target.value })}
+                  >
+                    <option value="">{t('Select Grade', 'اختر الصف الدراسي')}</option>
+                    <option value="1st Preparatory">{t('1st Preparatory', 'الأول الإعدادي')}</option>
+                    <option value="2nd Preparatory">{t('2nd Preparatory', 'الثاني الإعدادي')}</option>
+                    <option value="3rd Preparatory">{t('3rd Preparatory', 'الثالث الإعدادي')}</option>
+                    <option value="1st Secondary">{t('1st Secondary', 'الأول الثانوي')}</option>
+                    <option value="2nd Secondary">{t('2nd Secondary', 'الثاني الثانوي')}</option>
+                    <option value="3rd Secondary">{t('3rd Secondary', 'الثالث الثانوي')}</option>
+                  </select>
+                </div>
+              </div>
+
               <div>
                 <label className="courses-filter-label">{t('Professional Headline', 'المسمى المهني')}</label>
                 <input
@@ -2721,7 +2844,7 @@ export const InstructorHubPage: React.FC<{ initialSection?: string }> = ({ initi
                 />
               </div>
               <div>
-                <label className="courses-filter-label">{t('Instructor Biography', 'نبذة عن المدرب')}</label>
+                <label className="courses-filter-label">{t('Teacher Biography', 'نبذة عن المعلم')}</label>
                 <textarea
                   className="textarea"
                   rows={4}
@@ -2735,6 +2858,61 @@ export const InstructorHubPage: React.FC<{ initialSection?: string }> = ({ initi
             </form>
           </div>
         )}
+
+        {/* Student Details Modal */}
+        {selectedStudentId && studentDetailsData?.student && (() => {
+          const st = studentDetailsData.student;
+          const stEnrollments: any[] = studentDetailsData.enrollments || [];
+          return (
+            <div className="cd-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setSelectedStudentId(null)}>
+              <div className="cd-modal" style={{ maxWidth: '640px' }} onClick={(e) => e.stopPropagation()}>
+                <div className="cd-modal-head">
+                  <div>
+                    <h3 style={{ margin: 0 }}>{st.profile?.displayName || st.email}</h3>
+                    <small style={{ color: 'var(--muted)' }}>{st.email}</small>
+                  </div>
+                  <button type="button" className="cd-modal-close" onClick={() => setSelectedStudentId(null)}>
+                    <X size={18} />
+                  </button>
+                </div>
+                <div className="cd-modal-body" style={{ display: 'grid', gap: '1rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.6rem', padding: '0.85rem', borderRadius: '12px', background: '#F7F8FC', border: '1px solid #E5E8F0', fontSize: '0.84rem' }}>
+                    <div><strong>{t('Grade:', 'الصف:')}</strong> {st.profile?.grade || '—'}</div>
+                    <div><strong>{t('School:', 'المدرسة:')}</strong> {st.profile?.schoolName || '—'}</div>
+                    <div><strong>{t('Phone:', 'الهاتف:')}</strong> {st.phone || st.profile?.phone || '—'}</div>
+                    <div><strong>{t("Parent's Phone:", 'هاتف ولي الأمر:')}</strong> {st.profile?.parentPhone || '—'}</div>
+                    <div><strong>{t('School Email:', 'البريد المدرسي:')}</strong> {st.profile?.schoolEmail || '—'}</div>
+                    <div><strong>{t('Subjects With You:', 'المواد المسجلة:')}</strong> {stEnrollments.length}</div>
+                  </div>
+                  <div style={{ display: 'grid', gap: '0.45rem' }}>
+                    {stEnrollments.map((enr: any) => {
+                      const attempts = (st.quizAttempts ?? []).filter((qa: any) => qa.quiz?.courseId === enr.course?.id);
+                      const bestScore = attempts.length > 0 ? `${Math.max(...attempts.map((a: any) => Math.round(a.scorePct || 0)))}%` : t('No quiz yet', 'لم يُختبر');
+                      const teacherName = enr.course?.instructor?.profile?.displayName || t('nat3lm Teacher', 'معلم نتعلم');
+                      return (
+                        <div key={enr.id} style={{ padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.84rem' }}>
+                          <div>
+                            <strong>{lang === 'ar' ? enr.course?.titleAr : enr.course?.titleEn}</strong>
+                            <div style={{ color: 'var(--muted)' }}>{t('Teacher:', 'المعلم:')} {teacherName}</div>
+                          </div>
+                          <div style={{ display: 'flex', gap: '0.4rem' }}>
+                            <span className="nat-badge">{Math.round(enr.progressPct || 0)}%</span>
+                            <span className="nat-badge nat-badge-orange">{t('Score:', 'الدرجة:')} {bestScore}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="cd-modal-foot">
+                  <button type="button" className="btn btn-outline" onClick={() => setSelectedStudentId(null)}>
+                    {t('Close', 'إغلاق')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </section>
     </div>
   );

@@ -49,7 +49,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   overflow: 'hidden',
                   borderRadius: '50%',
                   color: '#FFFFFF',
-                  background: 'linear-gradient(135deg, #7657FF, #25D9C3)',
+                  background: 'linear-gradient(135deg, #162A72, #F28A32)',
                   fontWeight: 800,
                 }}
               >

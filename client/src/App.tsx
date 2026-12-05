@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { usePlatform } from './context/PlatformContext';
@@ -9,12 +9,6 @@ import {
   CertificateVerifyPage,
   CoursesCatalogPage,
 } from './pages/public/PublicPages';
-import { LearningPathsPage } from './pages/public/LearningPathsPage';
-import { BlogPage } from './pages/public/BlogPage';
-import {
-  ContactAndHelpPage,
-  PricingPage,
-} from './pages/public/MorePublicPages';
 import { CheckoutPage } from './pages/public/CheckoutPage';
 import { ForgotPasswordPage, LoginPage, RegisterPage } from './pages/auth/AuthPages';
 import { ProfileSettingsPage } from './pages/account/ProfileSettingsPage';
@@ -23,6 +17,19 @@ import { InstructorHubPage } from './pages/dashboards/InstructorHubPage';
 import { AdminDashboardPage } from './pages/dashboards/AdminDashboardPage';
 import { ParentDashboardPage, SupportDashboardPage } from './pages/dashboards/ParentSupportPortals';
 import { LegalCompliancePage } from './pages/public/LegalCompliancePage';
+import {
+  AboutNat3lmPage,
+  AcademiesDirectoryPage,
+  AcademyPublicProfilePage,
+  FaqPage,
+  StagesAndCurriculumPage,
+} from './pages/public/Nat3lmDirectoryPages';
+import {
+  Nat3lmContactPage,
+  Nat3lmLearningPathsPage,
+  Nat3lmPricingPage,
+} from './pages/public/Nat3lmPublicPages';
+import { StudentLearningToolsPage } from './pages/dashboards/StudentLearningToolsPage';
 import { AiAssistantWidget } from './components/common/AiAssistantWidget';
 import { DirectChatWidget } from './components/common/DirectChatWidget';
 
@@ -60,28 +67,72 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
 }
 
 export default function App() {
+  const { pathname } = useLocation();
+  const isDashboardRoute = [
+    '/student',
+    '/ar/student',
+    '/en/student',
+    '/admin',
+    '/instructor',
+    '/parent',
+    '/support',
+  ].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+
   return (
     <AppErrorBoundary>
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <Navbar />
+      {!isDashboardRoute && <Navbar />}
       <main style={{ flex: 1 }}>
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<HomePage />} />
+          <Route path="/ar" element={<HomePage />} />
+          <Route path="/en" element={<HomePage />} />
+          <Route path="/about" element={<AboutNat3lmPage />} />
+          <Route path="/ar/about" element={<AboutNat3lmPage />} />
+          <Route path="/en/about" element={<AboutNat3lmPage />} />
+          <Route path="/stages" element={<StagesAndCurriculumPage />} />
+          <Route path="/ar/stages" element={<StagesAndCurriculumPage />} />
+          <Route path="/en/stages" element={<StagesAndCurriculumPage />} />
+          <Route path="/grades" element={<StagesAndCurriculumPage />} />
+          <Route path="/subjects" element={<StagesAndCurriculumPage />} />
+          <Route path="/academies" element={<AcademiesDirectoryPage />} />
+          <Route path="/ar/academies" element={<AcademiesDirectoryPage />} />
+          <Route path="/en/academies" element={<AcademiesDirectoryPage />} />
+          <Route path="/academies/:slug" element={<AcademyPublicProfilePage />} />
+          <Route path="/ar/academies/:slug" element={<AcademyPublicProfilePage />} />
+          <Route path="/en/academies/:slug" element={<AcademyPublicProfilePage />} />
+          <Route path="/faq" element={<FaqPage />} />
+          <Route path="/ar/faq" element={<FaqPage />} />
+          <Route path="/en/faq" element={<FaqPage />} />
           <Route path="/courses" element={<CoursesCatalogPage />} />
+          <Route path="/ar/courses" element={<CoursesCatalogPage />} />
+          <Route path="/en/courses" element={<CoursesCatalogPage />} />
           <Route path="/courses/:slug" element={<CourseDetailsPage />} />
-          <Route path="/paths" element={<LearningPathsPage />} />
-          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/ar/courses/:slug" element={<CourseDetailsPage />} />
+          <Route path="/en/courses/:slug" element={<CourseDetailsPage />} />
+          <Route path="/paths" element={<Nat3lmLearningPathsPage />} />
+          <Route path="/ar/paths" element={<Nat3lmLearningPathsPage />} />
+          <Route path="/en/paths" element={<Nat3lmLearningPathsPage />} />
+          <Route path="/pricing" element={<Nat3lmPricingPage />} />
+          <Route path="/ar/pricing" element={<Nat3lmPricingPage />} />
+          <Route path="/en/pricing" element={<Nat3lmPricingPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
-          <Route path="/blog" element={<BlogPage />} />
-          <Route path="/contact" element={<ContactAndHelpPage />} />
+          <Route path="/blog" element={<Navigate to="/courses" replace />} />
+          <Route path="/contact" element={<Nat3lmContactPage />} />
+          <Route path="/ar/contact" element={<Nat3lmContactPage />} />
+          <Route path="/en/contact" element={<Nat3lmContactPage />} />
           <Route path="/verify" element={<CertificateVerifyPage />} />
           <Route path="/verify/:code" element={<CertificateVerifyPage />} />
           <Route path="/legal" element={<LegalCompliancePage />} />
 
           {/* Auth Routes */}
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/ar/login" element={<LoginPage />} />
+          <Route path="/en/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/ar/register" element={<RegisterPage />} />
+          <Route path="/en/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
           {/* Account & Profile Settings */}
@@ -124,6 +175,30 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <StudentDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/tools"
+            element={
+              <ProtectedRoute>
+                <StudentLearningToolsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ar/student/tools"
+            element={
+              <ProtectedRoute>
+                <StudentLearningToolsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/en/student/tools"
+            element={
+              <ProtectedRoute>
+                <StudentLearningToolsPage />
               </ProtectedRoute>
             }
           />
@@ -187,7 +262,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <Footer />
+      {!isDashboardRoute && <Footer />}
       <DirectChatWidget />
       <AiAssistantWidget />
     </div>

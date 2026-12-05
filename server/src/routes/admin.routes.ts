@@ -85,6 +85,7 @@ adminRouter.get('/overview', async (_req, res, next) => {
         },
       }),
       prisma.course.findMany({
+        where: { status: { not: 'REJECTED' } },
         orderBy: { createdAt: 'desc' },
         include: {
           category: true,
@@ -207,6 +208,7 @@ adminRouter.get('/accounts', async (_req, res, next) => {
         preferredLanguage: true,
         lastLoginAt: true,
         createdAt: true,
+        phone: true,
         profile: true,
         instructorProfile: true,
         _count: { select: { coursesCreated: true, enrollments: true, certificates: true } },
@@ -236,6 +238,7 @@ adminRouter.get('/accounts/:userId', async (req, res, next) => {
         preferredTheme: true,
         lastLoginAt: true,
         createdAt: true,
+        phone: true,
         profile: true,
         instructorProfile: true,
         coursesCreated: {
@@ -275,6 +278,15 @@ adminRouter.get('/accounts/:userId', async (req, res, next) => {
             certificateCode: true,
             issuedAt: true,
             course: { select: { titleEn: true, titleAr: true } },
+          },
+        },
+        quizAttempts: {
+          orderBy: { startedAt: 'desc' },
+          select: {
+            id: true,
+            scorePct: true,
+            passed: true,
+            quiz: { select: { courseId: true, titleEn: true, titleAr: true } },
           },
         },
         _count: { select: { coursesCreated: true, enrollments: true, certificates: true, submissions: true } },

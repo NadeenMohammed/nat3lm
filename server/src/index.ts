@@ -19,6 +19,10 @@ import { adminRouter } from './routes/admin.routes.js';
 import { parentRouter, supportRouter } from './routes/parent-support.routes.js';
 import { commerceRouter, notificationRouter } from './routes/commerce-notif.routes.js';
 import { messagesRouter } from './routes/messages.routes.js';
+import { curriculumRouter } from './routes/curriculum.routes.js';
+import { academyRouter } from './routes/academy.routes.js';
+import { learningRouter } from './routes/learning-intelligence.routes.js';
+import { aiRouter } from './routes/ai.routes.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -148,10 +152,10 @@ app.use(
 app.get('/api/v1/health', async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: 'ok', brand: 'CODLY', database: 'mysql', timestamp: new Date().toISOString() });
+    res.json({ status: 'ok', brand: 'nat3lm', database: 'mysql', timestamp: new Date().toISOString() });
   } catch (err) {
     console.error('[Healthcheck DB Error]:', err);
-    res.status(503).json({ status: 'error', brand: 'CODLY', database: 'unavailable' });
+    res.status(503).json({ status: 'error', brand: 'nat3lm', database: 'unavailable' });
   }
 });
 
@@ -165,6 +169,10 @@ app.use('/api/v1/support', supportRouter);
 app.use('/api/v1/commerce', commerceRouter);
 app.use('/api/v1/notifications', notificationRouter);
 app.use('/api/v1/messages', messagesRouter);
+app.use('/api/v1/curriculum', curriculumRouter);
+app.use('/api/v1/academies', academyRouter);
+app.use('/api/v1/learning', learningRouter);
+app.use('/api/v1/ai', aiRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('[CODLY API Error]:', err);

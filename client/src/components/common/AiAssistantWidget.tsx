@@ -20,8 +20,8 @@ export const AiAssistantWidget: React.FC = () => {
       role: 'assistant',
       text:
         lang === 'ar'
-          ? 'مرحباً! أنا مساعد كودلي الذكي. كيف يمكنني مساعدتك اليوم في الدورات أو الشهادات أو خطة التعلم؟'
-          : 'Hi! I am the CODLY AI Learning Assistant. Ask me about courses, QR certificates, pricing, or Saudi PDPL/NELC compliance!',
+          ? 'مرحباً! أنا مساعد نتعلم الذكي. كيف يمكنني مساعدتك في المواد أو الامتحانات أو خطة المذاكرة؟'
+          : 'Hi! I am the Nat3lm AI Study Assistant. Ask me about subjects, exams, study plans, or progress!',
     },
   ]);
 
@@ -71,7 +71,7 @@ export const AiAssistantWidget: React.FC = () => {
             padding: '0.75rem 1.15rem',
             borderRadius: '999px',
             border: 'none',
-            background: 'linear-gradient(135deg, #7657FF, #25D9C3)',
+            background: 'linear-gradient(135deg, #162A72, #F28A32)',
             color: '#fff',
             fontWeight: 700,
             cursor: 'pointer',
@@ -95,7 +95,7 @@ export const AiAssistantWidget: React.FC = () => {
           <div
             style={{
               padding: '0.85rem 1rem',
-              background: 'linear-gradient(135deg, #7657FF, #4338CA)',
+              background: 'linear-gradient(135deg, #162A72, #203F9A)',
               color: '#fff',
               display: 'flex',
               justifyContent: 'space-between',
@@ -104,7 +104,7 @@ export const AiAssistantWidget: React.FC = () => {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Sparkles size={17} />
-              <strong>{t('CODLY AI Assistant', 'مساعد كودلي الذكي')}</strong>
+              <strong>{t('Nat3lm AI Assistant', 'مساعد نتعلم الذكي')}</strong>
             </div>
             <button
               type="button"
@@ -139,7 +139,7 @@ export const AiAssistantWidget: React.FC = () => {
                         key={c.slug}
                         to={`/courses/${c.slug}`}
                         onClick={() => setOpen(false)}
-                        style={{ fontSize: '0.78rem', fontWeight: 700, color: '#25D9C3', textDecoration: 'underline' }}
+                        style={{ fontSize: '0.78rem', fontWeight: 700, color: '#F28A32', textDecoration: 'underline' }}
                       >
                         {lang === 'ar' ? c.titleAr : c.titleEn} →
                       </Link>
@@ -153,15 +153,16 @@ export const AiAssistantWidget: React.FC = () => {
 
           <div style={{ padding: '0 0.85rem 0.6rem', display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
             {[
-              { en: 'Certificates QR', ar: 'الشهادات' },
-              { en: 'Saudi PDPL & NELC', ar: 'حماية البيانات PDPL' },
-              { en: 'Pricing', ar: 'الأسعار' },
+              { en: 'Subjects & Grades', ar: 'المواد والصفوف' },
+              { en: 'Teachers', ar: 'المعلمون' },
+              { en: 'Exams & Study Plan', ar: 'الامتحانات وخطة المذاكرة' },
+              { en: 'Plans & Pricing', ar: 'الباقات والأسعار' },
             ].map((chip) => (
               <button
                 key={chip.en}
                 type="button"
                 className="btn btn-outline"
-                style={{ padding: '0.2rem 0.5rem', fontSize: '0.72rem' }}
+                style={{ padding: '0.2rem 0.55rem', fontSize: '0.72rem', borderRadius: '999px' }}
                 onClick={() => sendPrompt(lang === 'ar' ? chip.ar : chip.en)}
               >
                 {lang === 'ar' ? chip.ar : chip.en}

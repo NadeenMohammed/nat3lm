@@ -696,13 +696,13 @@ export const AdminDashboardPage: React.FC = () => {
     { id: 'whatsapp', labelEn: 'Categories & WhatsApp', labelAr: 'التصنيفات والواتساب', icon: <MessageSquare size={18} /> },
     { id: 'cms', labelEn: 'Coupons & Blog CMS', labelAr: 'الكوبونات والمدونة', icon: <Tag size={18} /> },
     { id: 'roles', labelEn: 'Roles & Activity Logs', labelAr: 'الصلاحيات والسجلات', icon: <Lock size={18} /> },
-    { id: 'settings', labelEn: 'Settings, PDPL & Backup', labelAr: 'الإعدادات والنسخ الاحتياطي', icon: <Settings size={18} /> },
+    { id: 'settings', labelEn: 'Settings, Privacy & Backup', labelAr: 'الإعدادات والنسخ الاحتياطي', icon: <Settings size={18} /> },
   ];
 
   return (
     <PortalShell
-      roleTitleEn="CODLY ADMIN"
-      roleTitleAr="إدارة كودلي"
+      roleTitleEn="nat3lm ADMIN"
+      roleTitleAr="إدارة نتعلم"
       navItems={navItems}
       activeTab={tab}
       onSelectTab={(id) => setTab(id as typeof tab)}
@@ -1747,7 +1747,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <td>{t('Full Moderation & Categories', 'تحكم كامل')}</td>
                     <td>{t('Full Oversight', 'مراقبة كاملة')}</td>
                     <td>{t('Issue, Revoke & Rules', 'إصدار وإلغاء وضبط الشروط')}</td>
-                    <td>{t('Full Platform & PDPL Control', 'تحكم كامل بالمنصة والنسخ الاحتياطي')}</td>
+                    <td>{t('Full Platform & Privacy Control', 'تحكم كامل بالمنصة والنسخ الاحتياطي')}</td>
                   </tr>
                   <tr>
                     <td><strong>INSTRUCTOR</strong></td>
@@ -1761,7 +1761,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <td>{t('Protected Video & PDF Access', 'مشاهدة محمية وتحميل الملفات')}</td>
                     <td>{t('Submit Work & Take Exams', 'تسليم الواجبات والاختبارات')}</td>
                     <td>{t('Download & QR Verify', 'تحميل والتحقق بالـ QR')}</td>
-                    <td>{t('2FA, Devices & PDPL Export', 'المصادقة الثنائية وتصدير البيانات')}</td>
+                    <td>{t('2FA, Devices & Data Export', 'المصادقة الثنائية وتصدير البيانات')}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1796,17 +1796,17 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB: PLATFORM SETTINGS, SAUDI PDPL/NELC & BACKUP */}
+      {/* TAB: PLATFORM SETTINGS, PRIVACY & BACKUP */}
       {tab === 'settings' && (() => {
         const s = settingsDraft || overviewQuery.data?.platformSettings || {
-          academyNameEn: 'CODLY Academy',
-          academyNameAr: 'أكاديمية كودلي',
+          academyNameEn: 'nat3lm Academy',
+          academyNameAr: 'أكاديمية نتعلم',
           academyLogoUrl: '',
           certMinProgressPct: 100,
           certMinExamScorePct: 70,
           certMinAttendancePct: 75,
-          certFooterTextEn: 'Verified Electronic Certificate — CODLY Professional LMS',
-          certFooterTextAr: 'شهادة إلكترونية موثقة — منصة كودلي التعليمية',
+          certFooterTextEn: 'Verified Electronic Certificate — nat3lm Educational Platform',
+          certFooterTextAr: 'شهادة إلكترونية موثقة — منصة نتعلم التعليمية',
           enableAiAssistant: true,
           enableWhatsappAlerts: true,
           enableVideoProtection: true,
@@ -1820,7 +1820,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="card">
               <h3 style={{ marginTop: 0 }}>
                 <ShieldCheck size={18} style={{ verticalAlign: 'middle' }} />{' '}
-                {t('Academy Branding, Certificates & Compliance', 'إعدادات الأكاديمية والشهادات والامتثال السعودي')}
+                {t('Platform Branding, Certificates & Privacy', 'إعدادات المنصة والشهادات والخصوصية')}
               </h3>
               <form
                 onSubmit={async (e) => {
@@ -1862,11 +1862,11 @@ export const AdminDashboardPage: React.FC = () => {
                 <div style={{ display: 'grid', gap: '0.45rem', padding: '0.75rem', borderRadius: '10px', background: 'var(--surface-2)' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <input type="checkbox" checked={Boolean(s.pdplComplianceMode)} onChange={(e) => setSettingsDraft({ ...s, pdplComplianceMode: e.target.checked })} />
-                    {t('Saudi PDPL Data Protection Compliance Mode', 'تفعيل الامتثال لنظام حماية البيانات الشخصية السعودي (PDPL)')}
+                    {t('Student Privacy & Data Protection Mode', 'تفعيل وضع حماية البيانات وخصوصية الطلاب')}
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <input type="checkbox" checked={Boolean(s.nelcIntegrationEnabled)} onChange={(e) => setSettingsDraft({ ...s, nelcIntegrationEnabled: e.target.checked })} />
-                    {t('NELC (National eLearning Center) Readiness', 'جاهزية التكامل مع المركز الوطني للتعليم الإلكتروني (NELC)')}
+                    {t('National Curriculum Quality Standards', 'معايير جودة المناهج التعليمية المعتمدة')}
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <input type="checkbox" checked={Boolean(s.enableVideoProtection)} onChange={(e) => setSettingsDraft({ ...s, enableVideoProtection: e.target.checked })} />
@@ -1956,6 +1956,48 @@ export const AdminDashboardPage: React.FC = () => {
               <p style={{ color: 'var(--muted)', lineHeight: 1.65 }}>
                 {inspectedAccount.profile?.bio || t('No biography provided.', 'لم تتم إضافة نبذة شخصية.')}
               </p>
+
+              {/* Student Academic & Contact Details */}
+              {inspectedAccount.role === 'STUDENT' && (
+                <div style={{ display: 'grid', gap: '0.85rem', marginTop: '1rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.6rem', padding: '0.85rem', borderRadius: '12px', background: '#F7F8FC', border: '1px solid #E5E8F0', fontSize: '0.84rem' }}>
+                    <div><strong>{t('Grade:', 'الصف:')}</strong> {inspectedAccount.profile?.grade || '—'}</div>
+                    <div><strong>{t('School:', 'المدرسة:')}</strong> {inspectedAccount.profile?.schoolName || '—'}</div>
+                    <div><strong>{t('Phone:', 'الهاتف:')}</strong> {inspectedAccount.phone || inspectedAccount.profile?.phone || '—'}</div>
+                    <div><strong>{t("Parent's Phone:", 'هاتف ولي الأمر:')}</strong> {inspectedAccount.profile?.parentPhone || '—'}</div>
+                    <div><strong>{t('School Email:', 'البريد المدرسي:')}</strong> {inspectedAccount.profile?.schoolEmail || '—'}</div>
+                    <div><strong>{t('Enrolled Subjects:', 'عدد المواد:')}</strong> {inspectedAccount.enrollments?.length ?? inspectedAccount._count?.enrollments ?? 0}</div>
+                  </div>
+
+                  {(inspectedAccount.enrollments ?? []).length > 0 && (
+                    <div>
+                      <strong style={{ display: 'block', marginBottom: '0.45rem', fontSize: '0.9rem' }}>
+                        {t('Enrolled Subjects, Teachers & Scores', 'المواد المسجلة، المعلمون، والدرجات')}
+                      </strong>
+                      <div style={{ display: 'grid', gap: '0.45rem', maxHeight: '220px', overflowY: 'auto' }}>
+                        {(inspectedAccount.enrollments ?? []).map((enr: any) => {
+                          const attempts = (inspectedAccount.quizAttempts ?? []).filter((qa: any) => qa.quiz?.courseId === enr.course?.id);
+                          const bestScore = attempts.length > 0 ? `${Math.max(...attempts.map((a: any) => Math.round(a.scorePct || 0)))}%` : t('No quiz yet', 'لم يُختبر');
+                          const teacherName = enr.course?.instructor?.profile?.displayName || t('nat3lm Teacher', 'معلم نتعلم');
+                          return (
+                            <div key={enr.id} style={{ padding: '0.6rem 0.8rem', borderRadius: '10px', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', fontSize: '0.83rem' }}>
+                              <div>
+                                <strong>{lang === 'ar' ? enr.course?.titleAr : enr.course?.titleEn}</strong>
+                                <div style={{ color: 'var(--muted)' }}>{t('Teacher:', 'المعلم:')} {teacherName}</div>
+                              </div>
+                              <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                                <span className="nat-badge">{Math.round(enr.progressPct || 0)}%</span>
+                                <span className="nat-badge nat-badge-orange">{t('Score:', 'الدرجة:')} {bestScore}</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {inspectedAccount.instructorProfile?.expertise?.length ? (
                 <div className="lp-skills-strip" style={{ marginTop: '0.75rem' }}>
                   {inspectedAccount.instructorProfile.expertise.map((skill: string) => (

@@ -152,20 +152,20 @@ export const HomePage: React.FC = () => {
   });
 
   const subjectTiles = [
-    { titleEn: 'Code foundations', titleAr: 'أساسيات البرمجة', category: 'kids-coding', mark: '{ }' },
-    { titleEn: 'Python & AI', titleAr: 'بايثون والذكاء الاصطناعي', category: 'data-ai', mark: 'Py' },
-    { titleEn: 'Web development', titleAr: 'تطوير الويب', category: 'web-development', mark: '</>' },
-    { titleEn: 'Data science', titleAr: 'علوم البيانات', category: 'data-ai', mark: '01' },
-    { titleEn: 'Mobile apps', titleAr: 'تطبيقات الجوال', category: 'mobile-development', mark: 'App' },
-    { titleEn: 'Cloud & DevOps', titleAr: 'السحابة وDevOps', category: 'cloud-devops', mark: '↗' },
-    { titleEn: 'Cybersecurity', titleAr: 'الأمن السيبراني', category: 'cybersecurity', mark: 'SEC' },
-    { titleEn: 'UI/UX design', titleAr: 'تصميم واجهات وتجربة المستخدم', category: 'ui-ux-design', mark: '◫' },
+    { titleEn: 'Arabic Language', titleAr: 'اللغة العربية', category: 'arabic', mark: 'ع' },
+    { titleEn: 'English Language', titleAr: 'اللغة الإنجليزية', category: 'english', mark: 'EN' },
+    { titleEn: 'Mathematics', titleAr: 'الرياضيات', category: 'mathematics', mark: '×' },
+    { titleEn: 'Science', titleAr: 'العلوم', category: 'science', mark: '01' },
+    { titleEn: 'Physics', titleAr: 'الفيزياء', category: 'physics', mark: 'F' },
+    { titleEn: 'Chemistry', titleAr: 'الكيمياء', category: 'chemistry', mark: 'H₂' },
+    { titleEn: 'History', titleAr: 'التاريخ', category: 'history', mark: 'HI' },
+    { titleEn: 'Geography', titleAr: 'الجغرافيا', category: 'geography', mark: 'EG' },
   ];
   const certificateTiles = [
-    { titleEn: 'Python foundations certificate', titleAr: 'شهادة أساسيات بايثون', category: 'data-ai', mark: '01' },
-    { titleEn: 'Full-stack project certificate', titleAr: 'شهادة مشروع تطوير متكامل', category: 'web-development', mark: '</>' },
-    { titleEn: 'Cloud delivery certificate', titleAr: 'شهادة التسليم السحابي', category: 'cloud-devops', mark: '↗' },
-    { titleEn: 'Security practice certificate', titleAr: 'شهادة الممارسات الأمنية', category: 'cybersecurity', mark: 'SEC' },
+    { titleEn: 'Mathematics certificate', titleAr: 'شهادة الرياضيات', category: 'mathematics', mark: '×' },
+    { titleEn: 'Arabic Language certificate', titleAr: 'شهادة اللغة العربية', category: 'arabic', mark: 'ع' },
+    { titleEn: 'Physics certificate', titleAr: 'شهادة الفيزياء', category: 'physics', mark: 'F' },
+    { titleEn: 'Science certificate', titleAr: 'شهادة العلوم', category: 'science', mark: '01' },
   ];
   const visibleSubjectTiles = subjectTab === 'subjects' ? subjectTiles : certificateTiles;
   const demoSnippets = {
@@ -536,8 +536,9 @@ type CourseTypeFilter = 'FREE' | 'PAID' | 'FEATURED';
 const COURSES_PER_PAGE = 12;
 
 export const CoursesCatalogPage: React.FC = () => {
-  const { lang, t } = usePlatform();
+  const { user, lang, t } = usePlatform();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [showAllGrades, setShowAllGrades] = useState(false);
 
   const [search, setSearch] = useState(searchParams.get('q') || '');
   const [category, setCategory] = useState(searchParams.get('category') || '');
@@ -644,10 +645,20 @@ export const CoursesCatalogPage: React.FC = () => {
     return { free, paid, featured };
   }, [allCourses]);
 
+  const studentGrade = user?.role === 'STUDENT' ? user?.profile?.grade || '' : '';
+  const studentGradeSlug = studentGrade ? studentGrade.toLowerCase().replace(/\s+/g, '-') : '';
+
   const filteredAndSortedCourses = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
     const filtered = allCourses.filter((course) => {
+      const matchesStudentGrade =
+        !studentGrade ||
+        showAllGrades ||
+        String(course.slug || '').toLowerCase().includes(studentGradeSlug) ||
+        String(course.subtitleEn || '').toLowerCase().includes(studentGrade.toLowerCase()) ||
+        String(course.titleEn || '').toLowerCase().includes(studentGrade.toLowerCase());
+
       const matchesSearch =
         !normalizedSearch ||
         `${course.titleEn || ''} ${course.titleAr || ''} ${course.subtitleEn || ''} ${course.subtitleAr || ''} ${
@@ -670,7 +681,7 @@ export const CoursesCatalogPage: React.FC = () => {
           return true;
         });
 
-      return matchesSearch && matchesCategory && matchesLevel && matchesType;
+      return matchesStudentGrade && matchesSearch && matchesCategory && matchesLevel && matchesType;
     });
 
     return [...filtered].sort((a, b) => {
@@ -716,50 +727,50 @@ export const CoursesCatalogPage: React.FC = () => {
             <h1>
               {lang === 'ar' ? (
                 <>
-                  استكشف <span>دوراتنا</span> التدريبية
+                  استكشف <span>موادك</span> الدراسية
                 </>
               ) : (
                 <>
-                  Explore Our <span>Courses</span>
+                  Explore Your <span>School Subjects</span>
                 </>
               )}
             </h1>
             <p>
               {t(
-                'Discover and enroll in practical tech courses to sharpen your skills and advance your career.',
-                'اكتشف وسجّل في دورات تقنية عملية لتطوير مهاراتك والارتقاء بمسارك المهني.'
+                'Choose your grade and study Egyptian school subjects through clear lessons, practice, and term revision.',
+                'اختر صفك وادرس مواد المناهج المصرية من خلال دروس واضحة وتدريبات ومراجعة للترم.'
               )}
             </p>
+            {studentGrade && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
+                <span className="nat-badge nat-badge-orange">
+                  {showAllGrades
+                    ? t('Showing all grades', 'عرض جميع الصفوف')
+                    : `${t('Filtered for your grade:', 'مخصص لصفك الدراسي:')} ${studentGrade}`}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline lp-btn-sm"
+                  onClick={() => setShowAllGrades((prev) => !prev)}
+                >
+                  {showAllGrades ? t('Filter by My Grade', 'عرض مواد صفي فقط') : t('Show All Grades', 'عرض كل الصفوف')}
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="courses-hero-art" aria-hidden="true">
             <svg viewBox="0 0 320 140" fill="none">
-              <defs>
-                <linearGradient id="heroMonitor" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#8B5CF6" />
-                  <stop offset="100%" stopColor="#4F46E5" />
-                </linearGradient>
-                <linearGradient id="heroScreen" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#EEF2FF" />
-                  <stop offset="100%" stopColor="#DDD6FE" />
-                </linearGradient>
-              </defs>
-              <ellipse cx="165" cy="126" rx="110" ry="9" fill="#6366F1" opacity="0.14" />
-              <rect x="86" y="18" width="154" height="92" rx="14" fill="url(#heroMonitor)" opacity="0.22" />
-              <rect x="92" y="24" width="142" height="80" rx="10" fill="url(#heroScreen)" stroke="#818CF8" strokeWidth="2" />
-              <rect x="106" y="38" width="52" height="10" rx="5" fill="#7657FF" opacity="0.85" />
-              <rect x="106" y="54" width="114" height="8" rx="4" fill="#94A3B8" opacity="0.55" />
-              <rect x="106" y="68" width="52" height="24" rx="6" fill="#FFFFFF" stroke="#C7D2FE" />
-              <rect x="166" y="68" width="54" height="24" rx="6" fill="#FFFFFF" stroke="#C7D2FE" />
-              <circle cx="118" cy="80" r="5" fill="#25D9C3" />
-              <circle cx="178" cy="80" r="5" fill="#7657FF" />
-              <path d="M148 110h30l6 14h-42l6-14z" fill="#A5B4FC" />
-              <rect x="128" y="122" width="70" height="5" rx="2.5" fill="#818CF8" />
-              <rect x="254" y="88" width="26" height="36" rx="6" fill="#4F46E5" />
-              <path d="M267 88c-2-14-12-22-18-24 2 10 8 18 18 24z" fill="#10B981" />
-              <path d="M267 88c2-16 12-24 19-26-2 10-8 19-19 26z" fill="#34D399" />
-              <rect x="42" y="96" width="26" height="28" rx="6" fill="#C7D2FE" />
-              <circle cx="55" cy="82" r="10" fill="#25D9C3" opacity="0.65" />
+              <ellipse cx="163" cy="126" rx="110" ry="8" fill="#162A72" opacity="0.12" />
+              <circle cx="253" cy="42" r="24" fill="#F28A32" opacity="0.18" />
+              <path d="M63 40c26-10 53-6 75 7v64c-22-13-49-17-75-7V40z" fill="#FFFFFF" stroke="#162A72" strokeWidth="3" />
+              <path d="M138 47c22-13 49-17 75-7v64c-26-10-53-6-75 7V47z" fill="#FFF8EC" stroke="#162A72" strokeWidth="3" />
+              <path d="M138 48v63" stroke="#F28A32" strokeWidth="4" />
+              <path d="M77 58c16-4 31-2 45 4M77 72c16-4 31-2 45 4M77 86c16-4 31-2 45 4M152 62c15-7 30-9 46-7m-46 21c15-7 30-9 46-7m-46 21c15-7 30-9 46-7" stroke="#162A72" strokeWidth="2" strokeLinecap="round" opacity="0.48" />
+              <path d="M229 86l35-39 11 10-35 39-16 7 5-17z" fill="#F28A32" stroke="#162A72" strokeWidth="2" strokeLinejoin="round" />
+              <path d="M47 48l6 6 11-13" stroke="#F28A32" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="266" cy="113" r="12" fill="#162A72" />
+              <path d="M261 113h10m-5-5v10" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </div>
         </div>

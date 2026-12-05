@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { io, Socket } from 'socket.io-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { detectLangFromPath, SupportedLang, translations, withLangPrefix } from '../i18n/translations';
 
 export type RoleType =
   | 'SUPER_ADMIN'
@@ -10,7 +12,11 @@ export type RoleType =
   | 'TEACHING_ASSISTANT'
   | 'STUDENT'
   | 'PARENT'
-  | 'SUPPORT_AGENT';
+  | 'SUPPORT_AGENT'
+  | 'ACADEMIC_REVIEWER'
+  | 'ACADEMY_MANAGER'
+  | 'ACCOUNTANT'
+  | 'SECURITY_ADMIN';
 
 export interface UserSocialLinks {
   website?: string;
@@ -26,6 +32,7 @@ export interface PlatformUser {
   id: string;
   email: string;
   role: RoleType;
+  roles?: RoleType[];
   preferredLanguage: 'en' | 'ar';
   preferredTheme: 'light' | 'dark';
   approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -52,6 +59,10 @@ export interface PlatformUser {
       promotional: boolean;
     };
     phone?: string | null;
+    schoolName?: string | null;
+    grade?: string | null;
+    schoolEmail?: string | null;
+    parentPhone?: string | null;
     learningHours?: number;
     streakDays?: number;
   };
@@ -65,15 +76,17 @@ export interface RegistrationResult {
 interface PlatformContextValue {
   user: PlatformUser | null;
   loading: boolean;
-  lang: 'en' | 'ar';
+  lang: SupportedLang;
   theme: 'light' | 'dark';
   toastMessage: string | null;
-  setLang: (l: 'en' | 'ar') => void;
+  dict: (typeof translations)['ar'] | (typeof translations)['en'];
+  setLang: (l: SupportedLang) => void;
   setTheme: (t: 'light' | 'dark') => void;
   t: (en: string, ar: string) => string;
   showToast: (msg: string) => void;
   login: (email: string, password: string, twoFactorCode?: string) => Promise<PlatformUser>;
   register: (payload: Record<string, string>) => Promise<RegistrationResult>;
+  switchRole: (role: RoleType) => Promise<PlatformUser | null>;
   updateLocalProfile: (patch: Partial<NonNullable<PlatformUser['profile']>>) => void;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -129,9 +142,19 @@ function readDemoUser(): PlatformUser | null {
 }
 
 export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [user, setUser] = useState<PlatformUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [lang, setLangState] = useState<'en' | 'ar'>('en');
+  const [lang, setLangState] = useState<SupportedLang>(() => {
+    const pathLang = detectLangFromPath(window.location.pathname);
+    if (pathLang) return pathLang;
+    try {
+      const saved = localStorage.getItem('nat3lm_lang');
+      if (saved === 'en' || saved === 'ar') return saved;
+    } catch {}
+    return 'ar';
+  });
   const [theme, setThemeState] = useState<'light' | 'dark'>('light');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
@@ -297,10 +320,41 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
   }, [user, lang, queryClient]);
 
-  const setLang = (l: 'en' | 'ar') => {
+  const setLang = (l: SupportedLang) => {
     setLangState(l);
+    try {
+      localStorage.setItem('nat3lm_lang', l);
+    } catch {}
+    if (detectLangFromPath(location.pathname)) {
+      const target = `${withLangPrefix(location.pathname, l)}${location.search}${location.hash}`;
+      navigate(target, { replace: true });
+    }
     if (user && sessionStorage.getItem('codly_access_token')) {
       api.patch('/auth/profile', { preferredLanguage: l }).catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    const pathLang = detectLangFromPath(location.pathname);
+    if (pathLang && pathLang !== lang) {
+      setLangState(pathLang);
+      try { localStorage.setItem('nat3lm_lang', pathLang); } catch {}
+    }
+  }, [location.pathname]);
+
+  const switchRole = async (role: RoleType): Promise<PlatformUser | null> => {
+    try {
+      const { data } = await api.post('/auth/switch-role', { role });
+      if (data?.accessToken && data?.user) {
+        sessionStorage.setItem('codly_access_token', data.accessToken);
+        if (data.refreshToken) sessionStorage.setItem('codly_refresh_token', data.refreshToken);
+        setUser(data.user);
+        queryClient.invalidateQueries();
+        return data.user;
+      }
+      return null;
+    } catch {
+      return null;
     }
   };
 
@@ -477,12 +531,14 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         lang,
         theme,
         toastMessage,
+        dict: translations[lang],
         setLang,
         setTheme,
         t,
         showToast,
         login,
         register,
+        switchRole,
         updateLocalProfile,
         logout,
         refreshUser,
@@ -533,6 +589,10 @@ export function getDashboardPathForRole(role: RoleType): string {
   switch (role) {
     case 'SUPER_ADMIN':
     case 'ADMIN':
+    case 'ACADEMY_MANAGER':
+    case 'ACCOUNTANT':
+    case 'SECURITY_ADMIN':
+    case 'ACADEMIC_REVIEWER':
       return '/admin';
     case 'INSTRUCTOR':
     case 'TEACHING_ASSISTANT':

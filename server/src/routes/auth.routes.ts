@@ -74,7 +74,10 @@ const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
   role: z.enum(['STUDENT', 'INSTRUCTOR', 'PARENT']).default('STUDENT'),
-  preferredLanguage: z.enum(['en', 'ar']).default('en'),
+  preferredLanguage: z.enum(['en', 'ar']).default('ar'),
+  stage: z.enum(['PREPARATORY', 'SECONDARY']).optional(),
+  schoolName: z.string().trim().max(160).optional(),
+  subjectName: z.string().trim().max(120).optional(),
 });
 
 authRouter.post('/register', async (req, res, next) => {
@@ -82,11 +85,16 @@ authRouter.post('/register', async (req, res, next) => {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
 
-    const { firstName, lastName, email, password, role, preferredLanguage } = parsed.data;
+    const { firstName, lastName, email, password, role, preferredLanguage, stage, schoolName, subjectName } = parsed.data;
     const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
     if (existing) return res.status(409).json({ error: 'Email already registered' });
 
     const passwordHash = await bcrypt.hash(password, 12);
+    const bioSummary =
+      role === 'INSTRUCTOR'
+        ? [subjectName ? `Subject: ${subjectName}` : null, schoolName ? `School: ${schoolName}` : null].filter(Boolean).join(' • ') || undefined
+        : [stage ? `Stage: ${stage}` : null, schoolName ? `School: ${schoolName}` : null].filter(Boolean).join(' • ') || undefined;
+
     const user = await prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
         data: {
@@ -96,15 +104,16 @@ authRouter.post('/register', async (req, res, next) => {
           approvalStatus: role === 'PARENT' ? 'APPROVED' : 'PENDING',
           preferredLanguage,
           emailVerifiedAt: new Date(),
-          profile: { create: { firstName, lastName, displayName: `${firstName} ${lastName}` } },
+          profile: { create: { firstName, lastName, displayName: `${firstName} ${lastName}`, ...(bioSummary ? { bio: bioSummary } : {}) } },
           notificationPref: { create: {} },
           ...(role === 'INSTRUCTOR'
             ? {
                 instructorProfile: {
                   create: {
-                    headline: 'CODLY Educator',
-                    biography: 'Passionate technology instructor on CODLY.',
-                    expertise: ['Programming'],
+                    headline: subjectName ? `${subjectName}${schoolName ? ` — ${schoolName}` : ''}` : 'nat3lm Teacher',
+                    headlineAr: subjectName ? `مدرس ${subjectName}${schoolName ? ` — ${schoolName}` : ''}` : 'معلم في منصة نتعلم',
+                    biography: schoolName ? `Teaching ${subjectName || 'curriculum subjects'} at ${schoolName}.` : 'Dedicated Egyptian curriculum teacher on nat3lm.',
+                    expertise: subjectName ? [subjectName] : ['Curriculum'],
                     applicationStatus: 'PENDING',
                   },
                 },
@@ -117,8 +126,8 @@ authRouter.post('/register', async (req, res, next) => {
       await dispatchNotification(tx, {
         userId: created.id,
         type: created.approvalStatus === 'PENDING' ? 'ACCOUNT_APPLICATION_RECEIVED' : 'WELCOME',
-        titleEn: created.approvalStatus === 'PENDING' ? 'Application received' : 'Welcome to CODLY!',
-        titleAr: created.approvalStatus === 'PENDING' ? 'تم استلام طلبك' : 'مرحباً بك في منصة كودلي!',
+        titleEn: created.approvalStatus === 'PENDING' ? 'Application received' : 'Welcome to nat3lm!',
+        titleAr: created.approvalStatus === 'PENDING' ? 'تم استلام طلبك' : 'مرحباً بك في منصة نتعلم!',
         bodyEn:
           created.approvalStatus === 'PENDING'
             ? 'Your account is awaiting admin approval. We will notify you when it is reviewed.'
@@ -352,9 +361,15 @@ authRouter.patch('/profile', requireAuth, async (req, res, next) => {
       preferredLanguage,
       preferredTheme,
       phone,
+      schoolName,
+      grade,
+      schoolEmail,
+      parentPhone,
       whatsappOptIn,
       whatsappNotifications,
     } = req.body;
+    const displayName =
+      firstName || lastName ? `${firstName || ''} ${lastName || ''}`.trim() : undefined;
     const updated = await prisma.user.update({
       where: { id: req.user!.id },
       data: {
@@ -363,11 +378,31 @@ authRouter.patch('/profile', requireAuth, async (req, res, next) => {
         ...(phone !== undefined ? { phone: phone || null } : {}),
         ...(typeof whatsappOptIn === 'boolean' ? { whatsappOptIn } : {}),
         profile: {
-          update: {
-            ...(firstName ? { firstName } : {}),
-            ...(lastName ? { lastName } : {}),
-            ...(avatarUrl !== undefined ? { avatarUrl } : {}),
-            ...(bio !== undefined ? { bio } : {}),
+          upsert: {
+            create: {
+              firstName: firstName || 'User',
+              lastName: lastName || 'nat3lm',
+              displayName: displayName || 'User nat3lm',
+              avatarUrl: avatarUrl || null,
+              bio: bio || null,
+              phone: phone || null,
+              schoolName: schoolName || null,
+              grade: grade || null,
+              schoolEmail: schoolEmail || null,
+              parentPhone: parentPhone || null,
+            },
+            update: {
+              ...(firstName ? { firstName } : {}),
+              ...(lastName ? { lastName } : {}),
+              ...(displayName ? { displayName } : {}),
+              ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl || null } : {}),
+              ...(bio !== undefined ? { bio } : {}),
+              ...(phone !== undefined ? { phone: phone || null } : {}),
+              ...(schoolName !== undefined ? { schoolName: schoolName || null } : {}),
+              ...(grade !== undefined ? { grade: grade || null } : {}),
+              ...(schoolEmail !== undefined ? { schoolEmail: schoolEmail || null } : {}),
+              ...(parentPhone !== undefined ? { parentPhone: parentPhone || null } : {}),
+            },
           },
         },
         ...(typeof whatsappNotifications === 'boolean'
@@ -551,13 +586,60 @@ authRouter.get('/pdpl/export', requireAuth, async (req, res, next) => {
 
     res.json({
       exportedAt: new Date().toISOString(),
-      complianceStandard: 'Saudi PDPL (Personal Data Protection Law)',
+      complianceStandard: 'Egyptian & Regional Data Privacy Standard',
       user,
       enrollments,
       certificates,
       submissions,
       quizAttempts,
       attendances,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/switch-role', requireAuth, async (req, res, next) => {
+  try {
+    const targetRole = String(req.body.role || '').trim() as RoleType;
+    if (!targetRole) return res.status(400).json({ error: 'Target role is required' });
+
+    const userId = req.user!.id;
+    const assignedRoles = await prisma.userRole.findMany({ where: { userId } });
+    const allowed = new Set<RoleType>([req.user!.role, ...assignedRoles.map((r) => r.role)]);
+
+    if (!allowed.has(targetRole)) {
+      return res.status(403).json({ error: 'You are not assigned to this role' });
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { role: targetRole },
+      include: { profile: true, userRoles: true },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        actorId: userId,
+        action: 'ROLE_SWITCHED',
+        entityType: 'User',
+        entityId: userId,
+        metadata: { fromRole: req.user!.role, toRole: targetRole },
+      },
+    });
+
+    const accessToken = signAccessToken({ sub: updated.id, email: updated.email, role: updated.role });
+    res.json({
+      accessToken,
+      user: {
+        id: updated.id,
+        email: updated.email,
+        role: updated.role,
+        roles: Array.from(new Set([updated.role, ...updated.userRoles.map((r) => r.role)])),
+        preferredLanguage: updated.preferredLanguage,
+        preferredTheme: updated.preferredTheme,
+        profile: updated.profile,
+      },
     });
   } catch (err) {
     next(err);

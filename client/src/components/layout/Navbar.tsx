@@ -2,11 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
+  Award,
   Bell,
   Brain,
+  BookOpen,
   ChevronDown,
   Cloud,
   Code2,
+  Compass,
   Gamepad2,
   Globe,
   Heart,
@@ -17,6 +20,7 @@ import {
   PlusCircle,
   Search,
   Shield,
+  Sparkles,
   ShoppingCart,
   Smartphone,
   Star,
@@ -29,15 +33,18 @@ import { api } from '../../lib/api';
 import { getDashboardPathForRole, usePlatform } from '../../context/PlatformContext';
 import { fallbackCategories, fallbackCourses } from '../../data/catalogFallback';
 import { CourseThumbnailArt, getCourseMetadata } from '../courses/CourseCard';
+import { Nat3lmLogo } from '../common/Nat3lmLogo';
 
 const categoryIconMap: Record<string, React.ReactNode> = {
-  'web-development': <Code2 size={15} />,
-  'data-ai': <Brain size={15} />,
-  'kids-coding': <Gamepad2 size={15} />,
-  'mobile-development': <Smartphone size={15} />,
-  cybersecurity: <Shield size={15} />,
-  'cloud-devops': <Cloud size={15} />,
-  'ui-ux-design': <Palette size={15} />,
+  arabic: <BookOpen size={15} />,
+  english: <Globe size={15} />,
+  mathematics: <Code2 size={15} />,
+  science: <Brain size={15} />,
+  physics: <Sparkles size={15} />,
+  chemistry: <Shield size={15} />,
+  biology: <Heart size={15} />,
+  history: <Award size={15} />,
+  geography: <Compass size={15} />,
 };
 
 export const Navbar: React.FC = () => {
@@ -151,8 +158,12 @@ export const Navbar: React.FC = () => {
   }, []);
 
   const liveNavCourses: Record<string, any>[] =
-    homeCatalogData?.publishedCourses?.length > 0
-      ? homeCatalogData.publishedCourses
+    homeCatalogData?.publishedCourses?.some((course: Record<string, any>) =>
+      ['arabic', 'english', 'mathematics', 'science', 'physics', 'chemistry', 'biology', 'history', 'geography'].includes(course.category?.slug)
+    )
+      ? homeCatalogData.publishedCourses.filter((course: Record<string, any>) =>
+          ['arabic', 'english', 'mathematics', 'science', 'physics', 'chemistry', 'biology', 'history', 'geography'].includes(course.category?.slug)
+        )
       : fallbackCourses;
 
   const popularCourses = [...liveNavCourses].slice(0, 4);
@@ -162,7 +173,7 @@ export const Navbar: React.FC = () => {
     user?.profile?.displayName ||
     `${user?.profile?.firstName || ''} ${user?.profile?.lastName || ''}`.trim() ||
     user?.email ||
-    'CODLY Member';
+    'عضو نتعلم';
   const initials = (
     `${user?.profile?.firstName?.[0] || ''}${user?.profile?.lastName?.[0] || ''}` ||
     displayName.slice(0, 2)
@@ -193,29 +204,8 @@ export const Navbar: React.FC = () => {
         }}
       >
         <div className="site-header-primary">
-          <Link to={homeHref} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flex: '0 0 auto' }}>
-            <svg width="34" height="34" viewBox="0 0 40 40" fill="none">
-              <defs>
-                <linearGradient id="codlyGrad" x1="0" y1="0" x2="40" y2="40">
-                  <stop offset="0%" stopColor="#7657FF" />
-                  <stop offset="100%" stopColor="#25D9C3" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M28 11.5A12 12 0 1 0 28 28.5"
-                stroke="url(#codlyGrad)"
-                strokeWidth="5.5"
-                strokeLinecap="round"
-              />
-              <path
-                d="M19 15.5L24.5 20L19 24.5"
-                stroke="url(#codlyGrad)"
-                strokeWidth="4.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span style={{ fontSize: '1.42rem', fontWeight: 800, letterSpacing: '-0.03em' }}>CODLY</span>
+          <Link to={homeHref} style={{ display: 'flex', alignItems: 'center', flex: '0 0 auto' }}>
+            <Nat3lmLogo />
           </Link>
 
           <nav id="site-primary-nav" className="site-header-nav">
@@ -345,9 +335,6 @@ export const Navbar: React.FC = () => {
                 <Link to="/pricing" className={location.pathname === '/pricing' ? 'nav-link-active' : ''} onClick={() => setMobileMenuOpen(false)}>
                   {t('Pricing', 'الأسعار')}
                 </Link>
-                <Link to="/blog" className={location.pathname === '/blog' ? 'nav-link-active' : ''} onClick={() => setMobileMenuOpen(false)}>
-                  {t('Blog', 'المدونة')}
-                </Link>
                 <Link to="/contact" className={location.pathname === '/contact' ? 'nav-link-active' : ''} onClick={() => setMobileMenuOpen(false)}>
                   {t('Contact', 'تواصل معنا')}
                 </Link>
@@ -395,9 +382,6 @@ export const Navbar: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <Link to="/instructor" className="nav-member-link">
-                    {t('Teach on CODLY', 'درّس على كودلي')}
-                  </Link>
                   <Link to="/student?section=learning" className="nav-member-link">
                     {t('My learning', 'تعلّمي')}
                   </Link>
@@ -732,7 +716,7 @@ export const Navbar: React.FC = () => {
           className="nav-drawer-brand"
           onClick={() => setMobileMenuOpen(false)}
         >
-          <strong>CODLY</strong>
+          <strong>Nat3lm</strong>
         </Link>
         <button
           type="button"
@@ -780,9 +764,6 @@ export const Navbar: React.FC = () => {
             <>
               <Link to="/pricing" className={location.pathname === '/pricing' ? 'is-current' : ''} onClick={() => setMobileMenuOpen(false)}>
                 {t('Pricing', 'الأسعار')}
-              </Link>
-              <Link to="/blog" className={location.pathname === '/blog' ? 'is-current' : ''} onClick={() => setMobileMenuOpen(false)}>
-                {t('Blog', 'المدونة')}
               </Link>
               <Link to="/contact" className={location.pathname === '/contact' ? 'is-current' : ''} onClick={() => setMobileMenuOpen(false)}>
                 {t('Contact', 'تواصل معنا')}
@@ -893,9 +874,6 @@ export const Navbar: React.FC = () => {
                   <Link to="/student?section=wishlist" onClick={() => setProfileOpen(false)}>
                     {t('Wishlist', 'المفضلة')}
                   </Link>
-                  <Link to="/instructor" onClick={() => setProfileOpen(false)}>
-                    {t('Teach on CODLY', 'درّس على كودلي')}
-                  </Link>
                 </>
               )}
             </div>
@@ -930,7 +908,7 @@ export const Navbar: React.FC = () => {
                 {t('Subscriptions', 'الاشتراكات')}
               </Link>
               <Link to="/user/edit-profile?tab=payments" onClick={() => setProfileOpen(false)}>
-                {t('CODLY credits', 'رصيد كودلي')}
+                {t('Nat3lm credits', 'رصيد نتعلم')}
               </Link>
               <Link to="/user/edit-profile?tab=payments" onClick={() => setProfileOpen(false)}>
                 {t('Purchase history', 'سجل المشتريات')}

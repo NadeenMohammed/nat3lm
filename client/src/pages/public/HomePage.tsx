@@ -2,1011 +2,542 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowDownLeft,
   ArrowRight,
   Award,
   BookOpen,
   Brain,
-  CheckCircle2,
-  Cloud,
-  Code2,
-  Compass,
-  Gamepad2,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  ClipboardCheck,
+  Clock3,
   GraduationCap,
-  Layers,
-  Palette,
-  Play,
-  Quote,
+  Languages,
+  Lightbulb,
   Search,
-  Shield,
   ShieldCheck,
-  Smartphone,
   Sparkles,
-  Star,
-  Terminal,
+  TrendingUp,
   Users,
   Video,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { usePlatform } from '../../context/PlatformContext';
-import { fallbackCategories, fallbackCourses } from '../../data/catalogFallback';
+import { fallbackCategories, fallbackCourses, subjectsByGrade } from '../../data/catalogFallback';
 import { CourseCard } from '../../components/courses/CourseCard';
 
-const categoryMeta: Record<string, { icon: React.ReactNode; accent: string }> = {
-  'web-development': { icon: <Code2 size={20} />, accent: 'indigo' },
-  'data-ai': { icon: <Brain size={20} />, accent: 'violet' },
-  'kids-coding': { icon: <Gamepad2 size={20} />, accent: 'emerald' },
-  'mobile-development': { icon: <Smartphone size={20} />, accent: 'blue' },
-  cybersecurity: { icon: <Shield size={20} />, accent: 'rose' },
-  'cloud-devops': { icon: <Cloud size={20} />, accent: 'sky' },
-  'ui-ux-design': { icon: <Palette size={20} />, accent: 'amber' },
-};
+const grades = [
+  { id: 'first-preparatory', en: '1st Preparatory', ar: 'الأول الإعدادي' },
+  { id: 'second-preparatory', en: '2nd Preparatory', ar: 'الثاني الإعدادي' },
+  { id: 'third-preparatory', en: '3rd Preparatory', ar: 'الثالث الإعدادي' },
+  { id: 'first-secondary', en: '1st Secondary', ar: 'الأول الثانوي' },
+  { id: 'second-secondary', en: '2nd Secondary', ar: 'الثاني الثانوي' },
+  { id: 'third-secondary', en: '3rd Secondary', ar: 'الثالث الثانوي' },
+];
 
-type FeaturedTab = 'all' | 'web-mobile' | 'data-ai' | 'kids-design';
+const subjectIcons = [
+  <BookOpen size={21} />,
+  <Languages size={21} />,
+  <Lightbulb size={21} />,
+  <Brain size={21} />,
+  <Sparkles size={21} />,
+  <ClipboardCheck size={21} />,
+  <Award size={21} />,
+  <GraduationCap size={21} />,
+  <CircleHelp size={21} />,
+];
 
 export const HomePage: React.FC = () => {
   const { lang, t } = usePlatform();
   const navigate = useNavigate();
-
-  const [homeQuery, setHomeQuery] = useState('');
-  const [demoMode, setDemoMode] = useState<'web' | 'python' | 'data'>('web');
-  const [labRan, setLabRan] = useState(false);
-  const [featuredTab, setFeaturedTab] = useState<FeaturedTab>('all');
+  const isArabic = lang === 'ar';
+  const [selectedGrade, setSelectedGrade] = useState('third-secondary');
+  const [search, setSearch] = useState('');
+  const [activeTab, setActiveTab] = useState<'all' | 'preparatory' | 'secondary'>('all');
 
   const { data, isLoading } = useQuery({
     queryKey: ['public-home'],
     queryFn: async () => (await api.get('/public/home')).data,
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
+    staleTime: 30_000,
     retry: false,
   });
 
-  const allCatalogCourses: Record<string, any>[] = useMemo(() => {
-    const live = data?.publishedCourses?.length
-      ? data.publishedCourses
-      : data?.featuredCourses?.length
-      ? data.featuredCourses
-      : fallbackCourses;
-    return live;
+  const schoolCourses = useMemo(() => {
+    const subjects = new Set(fallbackCategories.map((subject) => subject.slug));
+    const apiCourses: Record<string, any>[] = data?.publishedCourses ?? data?.featuredCourses ?? [];
+    const curriculumCourses = apiCourses.filter((course) =>
+      subjects.has(course.category?.slug)
+      || String(course.slug || '').includes('secondary')
+      || String(course.slug || '').includes('preparatory')
+    );
+    return curriculumCourses.length ? curriculumCourses : fallbackCourses;
   }, [data]);
 
-  const liveTracks = useMemo(() => {
-    const fallbackBySlug = new Map(fallbackCategories.map((c) => [c.slug, c]));
-    const dbCategories: Record<string, any>[] = data?.categories?.length ? data.categories : [];
-    const seenSlugs = new Set<string>();
-
-    const merged: Array<{
-      id: string;
-      slug: string;
-      nameEn: string;
-      nameAr: string;
-      descriptionEn: string;
-      descriptionAr: string;
-      topicsEn: string[];
-      topicsAr: string[];
-      courses: Record<string, any>[];
-      latestCourse: Record<string, any> | null;
-      hasNewCourse: boolean;
-    }> = [];
-
-    const nowMs = Date.now();
-    const recentWindowMs = 14 * 24 * 60 * 60 * 1000;
-
-    const buildTrack = (slug: string, dbCat?: Record<string, any>) => {
-      const fb = fallbackBySlug.get(slug);
-      const trackCourses = allCatalogCourses.filter((c) => c.category?.slug === slug);
-      const latestCourse = trackCourses[0] || dbCat?.courses?.[0] || null;
-      const latestTimestamp = latestCourse?.publishedAt || latestCourse?.createdAt;
-      const hasNewCourse = latestTimestamp
-        ? nowMs - new Date(latestTimestamp).getTime() <= recentWindowMs
-        : false;
-
-      return {
-        id: dbCat?.id || fb?.id || slug,
-        slug,
-        nameEn: dbCat?.nameEn || fb?.nameEn || slug,
-        nameAr: dbCat?.nameAr || fb?.nameAr || dbCat?.nameEn || slug,
-        descriptionEn: fb?.descriptionEn || dbCat?.description || 'Structured hands-on engineering track.',
-        descriptionAr: fb?.descriptionAr || dbCat?.description || 'مسار تدريبي عملي منظم مع مشاريع تطبيقية.',
-        topicsEn: fb?.topicsEn || ['Hands-On Labs', 'Real Projects'],
-        topicsAr: fb?.topicsAr || ['مختبرات عملية', 'مشاريع حقيقية'],
-        courses: trackCourses,
-        latestCourse,
-        hasNewCourse,
-      };
-    };
-
-    // Preserve familiar curated order first, then append any newly created DB categories
-    for (const fb of fallbackCategories) {
-      const matchingDb = dbCategories.find((c) => c.slug === fb.slug);
-      if (dbCategories.length === 0 || matchingDb) {
-        seenSlugs.add(fb.slug);
-        merged.push(buildTrack(fb.slug, matchingDb));
-      }
-    }
-    for (const dbCat of dbCategories) {
-      if (!seenSlugs.has(dbCat.slug)) {
-        seenSlugs.add(dbCat.slug);
-        merged.push(buildTrack(dbCat.slug, dbCat));
-      }
-    }
-
-    return merged;
-  }, [data?.categories, allCatalogCourses]);
-
-  const visibleFeaturedCourses = (() => {
-    if (featuredTab === 'web-mobile') {
-      return allCatalogCourses
-        .filter((c) =>
-          ['web-development', 'mobile-development', 'cloud-devops', 'cybersecurity'].includes(c.category?.slug)
-        )
-        .slice(0, 4);
-    }
-    if (featuredTab === 'data-ai') {
-      return allCatalogCourses.filter((c) => ['data-ai'].includes(c.category?.slug)).slice(0, 4);
-    }
-    if (featuredTab === 'kids-design') {
-      return allCatalogCourses.filter((c) => ['kids-coding', 'ui-ux-design'].includes(c.category?.slug)).slice(0, 4);
-    }
-    return allCatalogCourses.slice(0, 4);
-  })();
-
-  const demoSnippets = {
-    web: {
-      filename: 'courseProgress.ts',
-      code: `type Learner = { name: string; progress: number; track: string };
-
-const checkCertificate = (l: Learner) =>
-  l.progress >= 100
-    ? \`✓ CODLY Certified: \${l.name} (\${l.track})\`
-    : \`Keep going — \${100 - l.progress}% left!\`;
-
-const sara = { name: 'Sara', progress: 100, track: 'Full-Stack' };
-console.log(checkCertificate(sara));`,
-      output: '✓ CODLY Certified: Sara (Full-Stack)  •  0.04s',
-    },
-    python: {
-      filename: 'study_plan.py',
-      code: `def build_learning_plan(track: str, weeks: int = 4):
-    milestones = [f"Week {w}: Project #{w}" for w in range(1, weeks + 1)]
-    return {"track": track, "projects": len(milestones)}
-
-plan = build_learning_plan("Python & AI", weeks=4)
-print(f"Track: {plan['track']} | Projects: {plan['projects']}")`,
-      output: 'Track: Python & AI | Projects: 4  •  0.02s',
-    },
-    data: {
-      filename: 'ml_pipeline.py',
-      code: `from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
-from sklearn.linear_model import LogisticRegression
-
-model = make_pipeline(StandardScaler(), LogisticRegression())
-print("Pipeline ready -> Validation Accuracy: 94.8%")`,
-      output: 'Pipeline ready -> Validation Accuracy: 94.8%  •  0.08s',
-    },
+  const handleSelectGrade = (gradeId: string) => {
+    setSelectedGrade(gradeId);
+    setActiveTab(gradeId.includes('preparatory') ? 'preparatory' : 'secondary');
   };
 
-  const careerPaths = [
-    {
-      id: 'fullstack-path',
-      tagEn: 'CAREER TRACK',
-      tagAr: 'مسار مهني',
-      titleEn: 'Full-Stack Software Engineer',
-      titleAr: 'مهندس برمجيات متكامل (Full-Stack)',
-      descEn: 'Go from modern TypeScript & React frontends to PostgreSQL APIs and containerized production deployments.',
-      descAr: 'انتقل من تطوير واجهات TypeScript وReact إلى بناء واجهات برمجية مع PostgreSQL والنشر السحابي.',
-      hours: '72 hrs',
-      hoursAr: '72 ساعة',
-      levelEn: 'Beginner → Advanced',
-      levelAr: 'مبتدئ ← متقدم',
-      stepsEn: ['TypeScript & React', 'PostgreSQL & REST APIs', 'Docker & Cloud CI/CD'],
-      stepsAr: ['TypeScript وReact', 'PostgreSQL وواجهات API', 'Docker والنشر السحابي'],
-      href: '/courses/full-stack-typescript-mastery',
-      accent: 'purple',
-    },
-    {
-      id: 'ai-path',
-      tagEn: 'HIGH DEMAND',
-      tagAr: 'الأكثر طلباً',
-      titleEn: 'Python & Applied AI Engineer',
-      titleAr: 'مهندس بايثون والذكاء الاصطناعي',
-      descEn: 'Master Python fundamentals, data analysis workflows, and end-to-end scikit-learn machine learning systems.',
-      descAr: 'أتقن أساسيات بايثون وتحليل البيانات وبناء وتقييم ونشر أنظمة التعلم الآلي العملية.',
-      hours: '63 hrs',
-      hoursAr: '63 ساعة',
-      levelEn: 'Beginner → Intermediate',
-      levelAr: 'مبتدئ ← متوسط',
-      stepsEn: ['Python Foundations', 'Data Pipelines & Stats', 'Applied ML Engineering'],
-      stepsAr: ['أساسيات بايثون', 'معالجة البيانات والإحصاء', 'هندسة التعلم الآلي'],
-      href: '/courses/python-foundations-for-everyone',
-      accent: 'mint',
-    },
-    {
-      id: 'kids-path',
-      tagEn: 'AGES 8–14 + PARENT PORTAL',
-      tagAr: 'للأعمار 8–14 + بوابة ولي الأمر',
-      titleEn: 'Young Coders & Game Creators',
-      titleAr: 'المبرمجون الصغار وصنّاع الألعاب',
-      descEn: 'A safe, guided journey into algorithmic thinking, game logic, and Python — with live parent progress reports.',
-      descAr: 'رحلة آمنة وممتعة في التفكير الخوارزمي وبناء الألعاب وبايثون، مع تقارير متابعة مباشرة لولي الأمر.',
-      hours: '33 hrs',
-      hoursAr: '33 ساعة',
-      levelEn: 'Kids & Teens',
-      levelAr: 'الأطفال والناشئين',
-      stepsEn: ['Visual Algorithms', 'Interactive Mini-Games', 'First Python Projects'],
-      stepsAr: ['الخوارزميات البصرية', 'بناء الألعاب التفاعلية', 'أول مشاريع بايثون'],
-      href: '/courses/creative-logic-for-young-coders',
-      accent: 'blue',
-    },
-  ];
+  const selectedGradeLabel = grades.find((grade) => grade.id === selectedGrade);
 
-  const learningSteps = [
-    {
-      icon: <Compass size={22} />,
-      titleEn: 'Choose Your Goal & Track',
-      titleAr: 'اختر هدفك ومسارك بوضوح',
-      bodyEn: 'Start with a guided course or structured career roadmap tailored to your current level — from kids to senior engineers.',
-      bodyAr: 'ابدأ بدورة موجهة أو مسار مهني متكامل يناسب مستواك الحالي — من الأطفال وحتى المطورين.',
-      href: '/courses',
-      actionEn: 'Browse Catalog',
-      actionAr: 'تصفح الدورات',
-    },
-    {
-      icon: <Terminal size={22} />,
-      titleEn: 'Practice in CODLY Lab',
-      titleAr: 'تدرّب داخل مختبر كودلي',
-      bodyEn: 'Write and execute real code inside isolated coding exercises, timed quizzes, and live mentor Q&A sessions.',
-      bodyAr: 'اكتب وشغّل الكود مباشرة في تمارين برمجية تفاعلية واختبارات وجلسات نقاش حية مع المدربين.',
-      href: '/courses/python-foundations-for-everyone',
-      actionEn: 'Preview a Course',
-      actionAr: 'استعرض دورة',
-    },
-    {
-      icon: <Layers size={22} />,
-      titleEn: 'Ship Graded Projects',
-      titleAr: 'أنجز مشاريع حقيقية ومقيّمة',
-      bodyEn: 'Submit production-ready assignments and receive actionable code feedback directly from experienced instructors.',
-      bodyAr: 'سلّم تطبيقات ومشاريع عملية واحصل على تقييم وملاحظات مباشرة من مدربين متخصصين.',
-      href: '/courses/full-stack-typescript-mastery',
-      actionEn: 'See Project Track',
-      actionAr: 'شاهد مسار المشاريع',
-    },
-    {
-      icon: <Award size={22} />,
-      titleEn: 'Earn Verified Credentials',
-      titleAr: 'احصل على شهادة معتمدة وموثقة',
-      bodyEn: 'Graduate with a unique CODLY Certificate ID that employers, universities, and parents can verify anytime online.',
-      bodyAr: 'تخرّج بشهادة كودلي ذات رقم تعريفي فريد يمكن للشركات والجامعات التحقق منه فوراً عبر الإنترنت.',
-      href: '/verify',
-      actionEn: 'Verify Certificate',
-      actionAr: 'تحقق من شهادة',
-    },
-  ];
+  const matchesSelectedGrade = (course: Record<string, any>, gradeId: string) => {
+    const gradeObj = grades.find((g) => g.id === gradeId);
+    const slug = String(course.slug || '').toLowerCase();
+    const titleEn = String(course.titleEn || '').toLowerCase();
+    const subtitleEn = String(course.subtitleEn || '').toLowerCase();
+    const titleAr = String(course.titleAr || '');
+    const subtitleAr = String(course.subtitleAr || '');
+    return (
+      slug.includes(gradeId) ||
+      subtitleEn.includes(gradeId.replace('-', ' ')) ||
+      (gradeObj
+        ? titleEn.includes(gradeObj.en.toLowerCase()) ||
+          subtitleEn.includes(gradeObj.en.toLowerCase()) ||
+          titleAr.includes(gradeObj.ar) ||
+          subtitleAr.includes(gradeObj.ar)
+        : false)
+    );
+  };
 
-  const ecosystemPortals = [
-    {
-      icon: <GraduationCap size={20} />,
-      badgeEn: 'FOR LEARNERS',
-      badgeAr: 'للمتعلمين',
-      titleEn: 'Interactive Student Portal',
-      titleAr: 'بوابة الطالب التفاعلية',
-      bodyEn: 'Track weekly study streaks, take lesson notes, run code in-browser, and join live Zoom/Jitsi classes in one place.',
-      bodyAr: 'تابع سلسلة التزامك الأسبوعية، ودوّن ملاحظات الدروس، وشغّل الكود، وانضم للحصص المباشرة من مكان واحد.',
-      pointsEn: ['Built-in code sandbox & quizzes', 'Personal notes & bookmarks', 'Instant PDF certificate unlock'],
-      pointsAr: ['مختبر كود مدمج واختبارات', 'ملاحظات وعلامات مرجعية للدروس', 'إصدار فوري للشهادات المعتمدة'],
-      ctaEn: 'Start Learning Free',
-      ctaAr: 'ابدأ التعلم مجاناً',
-      href: '/register',
-    },
-    {
-      icon: <ShieldCheck size={20} />,
-      badgeEn: 'FOR FAMILIES',
-      badgeAr: 'لأولياء الأمور',
-      titleEn: 'Dedicated Parent Monitoring',
-      titleAr: 'بوابة متابعة ولي الأمر',
-      bodyEn: 'Designed for young coders and families — link your child’s account to view completion progress, study streaks, and attendance live.',
-      bodyAr: 'مصممة خصيصاً للأسر والمتعلمين الصغار — اربط حساب طفلك لمتابعة نسبة الإنجاز والالتزام والحضور لحظياً.',
-      pointsEn: ['Safe kids curriculum (ages 8–14)', 'Real-time progress visibility', 'Verified milestone notifications'],
-      pointsAr: ['مناهج آمنة للأطفال (8–14 سنة)', 'متابعة لحظية للتقدم الدراسي', 'تنبيهات فورية عند إتمام المراحل'],
-      ctaEn: 'Explore Kids Coding',
-      ctaAr: 'استكشف برمجة الأطفال',
-      href: '/courses?category=kids-coding',
-    },
-    {
-      icon: <Video size={20} />,
-      badgeEn: 'FOR MENTORS & TEAMS',
-      badgeAr: 'للمدربين والفرق',
-      titleEn: 'Instructor Studio & Cohorts',
-      titleAr: 'استوديو المدرب وتدريب الفرق',
-      bodyEn: 'Publish structured curricula, grade student repositories, host live workshops, and train engineering teams with shared analytics.',
-      bodyAr: 'أنشئ مناهج منظمة، وقيّم مشاريع الطلاب، وقدّم ورشاً مباشرة، ودرّب فرقك التقنية بتقارير واضحة.',
-      pointsEn: ['Live class scheduling & alerts', 'Assignment grading queue', 'Team & organization licensing'],
-      pointsAr: ['جدولة الحصص المباشرة والتنبيهات', 'إدارة وتقييم واجبات الطلاب', 'باقات مخصصة للشركات والفرق'],
-      ctaEn: 'Partner With CODLY',
-      ctaAr: 'تواصل معنا للفرق',
-      href: '/contact',
-    },
-  ];
+  const gradeCourses = useMemo(() => {
+    const apiMatched = schoolCourses.filter((course) => matchesSelectedGrade(course, selectedGrade));
+    if (apiMatched.length > 0) return apiMatched;
+    return fallbackCourses.filter((course) => matchesSelectedGrade(course, selectedGrade));
+  }, [schoolCourses, selectedGrade]);
 
-  const instructors = [
-    {
-      initials: 'OK',
-      gradient: 'linear-gradient(135deg, #4F46E5, #7657FF)',
-      name: 'Omar Khaled',
-      roleEn: 'Principal Full-Stack Architect',
-      roleAr: 'مهندس برمجيات متكامل رئيسي',
-      bioEn: '10+ years building TypeScript SaaS platforms, PostgreSQL architectures, and React Native apps.',
-      bioAr: 'خبرة تتجاوز 10 سنوات في بناء منصات SaaS باستخدام TypeScript وPostgreSQL وتطبيقات React Native.',
-      students: '2.3K+',
-      courses: 2,
-      rating: '4.8',
-      specialtyEn: 'Full-Stack & Mobile',
-      specialtyAr: 'الويب والجوال',
-    },
-    {
-      initials: 'NM',
-      gradient: 'linear-gradient(135deg, #0EA5E9, #25D9C3)',
-      name: 'Nadia Mansour',
-      roleEn: 'Lead Python & Data Educator',
-      roleAr: 'خبيرة تعليم بايثون والبيانات',
-      bioEn: 'Specializes in turning complete beginners into confident Python problem-solvers through interactive labs.',
-      bioAr: 'متخصصة في تحويل المبتدئين إلى مبرمجين واثقين بلغة بايثون عبر مختبرات وتحديات تطبيقية.',
-      students: '1.5K+',
-      courses: 2,
-      rating: '4.9',
-      specialtyEn: 'Python Foundations',
-      specialtyAr: 'أساسيات بايثون',
-    },
-    {
-      initials: 'TH',
-      gradient: 'linear-gradient(135deg, #7C3AED, #EC4899)',
-      name: 'Dr. Tarek Hassan',
-      roleEn: 'AI & Machine Learning Researcher',
-      roleAr: 'باحث في الذكاء الاصطناعي والتعلم الآلي',
-      bioEn: 'Former applied ML lead mentoring engineers on production modeling, evaluation, and prediction APIs.',
-      bioAr: 'قائد سابق لفرق التعلم الآلي التطبيقي، يدرّب المهندسين على بناء وتقييم ونشر نماذج الذكاء الاصطناعي.',
-      students: '850+',
-      courses: 2,
-      rating: '4.9',
-      specialtyEn: 'Machine Learning',
-      specialtyAr: 'التعلم الآلي',
-    },
-    {
-      initials: 'SY',
-      gradient: 'linear-gradient(135deg, #10B981, #059669)',
-      name: 'Salma Youssef',
-      roleEn: 'Youth Coding & Game Design Mentor',
-      roleAr: 'مرشدة برمجة الأطفال وتصميم الألعاب',
-      bioEn: 'Curriculum designer crafting playful visual logic, storytelling, and game-building tracks for ages 8–14.',
-      bioAr: 'مصممة مناهج تعليمية تجمع بين المنطق البرمجي وبناء الألعاب الإبداعية للأعمار من 8 إلى 14 سنة.',
-      students: '980+',
-      courses: 2,
-      rating: '4.8',
-      specialtyEn: 'Kids & Creative Logic',
-      specialtyAr: 'الأطفال والمنطق الإبداعي',
-    },
-  ];
+  const gradeSubjects = useMemo(() => {
+    const allowedSlugs = new Set<string>(subjectsByGrade[selectedGrade] || []);
+    for (const c of gradeCourses) {
+      if (c.category?.slug) allowedSlugs.add(c.category.slug);
+    }
+    const filtered = fallbackCategories.filter((cat) => allowedSlugs.has(cat.slug));
+    return filtered.length ? filtered : fallbackCategories;
+  }, [selectedGrade, gradeCourses]);
 
-  const testimonials = [
-    {
-      quoteEn: 'CODLY’s Full-Stack TypeScript track helped me ship my first production SaaS project and land a junior software engineer role within 4 months.',
-      quoteAr: 'مسار تطوير الويب المتكامل في كودلي ساعدني أبني أول مشروع SaaS حقيقي وأحصل على وظيفة مهندس برمجيات خلال 4 أشهر.',
-      name: 'Yasmine El-Sayed',
-      roleEn: 'Junior Full-Stack Developer',
-      roleAr: 'مطورة ويب متكاملة',
-      trackEn: 'Full-Stack TypeScript Mastery',
-      trackAr: 'احتراف TypeScript المتكامل',
-      initials: 'YE',
-    },
-    {
-      quoteEn: 'Having Arabic and English side by side with real interactive coding labs made Python finally click. The instructor feedback on assignments is unmatched.',
-      quoteAr: 'وجود المحتوى بالعربية والإنجليزية مع مختبر البرمجة التفاعلي جعل تعلم بايثون واضحاً وممتعاً جداً، وملاحظات المدربين ممتازة.',
-      name: 'Ahmed Mostafa',
-      roleEn: 'Computer Science Student',
-      roleAr: 'طالب علوم حاسب',
-      trackEn: 'Python & Machine Learning',
-      trackAr: 'بايثون والتعلم الآلي',
-      initials: 'AM',
-    },
-    {
-      quoteEn: 'My 11-year-old son built his own mini-game in three weeks! As a parent, I love checking his learning streak and progress right from the Parent Portal.',
-      quoteAr: 'ابني (11 سنة) بنى أول لعبة برمجية له في 3 أسابيع! وكولي أمر، أقدر أتابع تقدمه والتزامه مباشرة من بوابة ولي الأمر.',
-      name: 'Mona Abdelrahman',
-      roleEn: 'Parent / Guardian',
-      roleAr: 'ولية أمر',
-      trackEn: 'Creative Logic for Young Coders',
-      trackAr: 'المنطق الإبداعي للمبرمجين الصغار',
-      initials: 'MA',
-    },
-  ];
+  const gradeTeachers = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; subject: string }>();
+    for (const c of gradeCourses) {
+      const name =
+        (isArabic ? c.instructor?.profile?.displayNameAr || c.instructor?.profile?.displayName : c.instructor?.profile?.displayName) ||
+        `${c.instructor?.profile?.firstName || ''} ${c.instructor?.profile?.lastName || ''}`.trim();
+      const subject = isArabic ? c.category?.nameAr : c.category?.nameEn;
+      if (name) {
+        const key = `${name}-${subject || ''}`;
+        if (!map.has(key)) {
+          map.set(key, { id: key, name, subject: subject || '' });
+        }
+      }
+    }
+    return Array.from(map.values()).slice(0, 6);
+  }, [gradeCourses, isArabic]);
 
-  const activeDemo = demoSnippets[demoMode];
+  const featuredCourses = useMemo(() => {
+    let filtered = schoolCourses;
+    if (activeTab === 'preparatory') {
+      filtered = schoolCourses.filter((course) =>
+        String(course.slug || '').includes('preparatory')
+        || String(course.titleEn || '').toLowerCase().includes('preparatory')
+      );
+    } else if (activeTab === 'secondary') {
+      filtered = schoolCourses.filter((course) =>
+        String(course.slug || '').includes('secondary')
+        || String(course.titleEn || '').toLowerCase().includes('secondary')
+      );
+    }
+
+    const byGrade = filtered.filter((course) => matchesSelectedGrade(course, selectedGrade));
+    return (byGrade.length ? byGrade : gradeCourses.length ? gradeCourses : filtered.length ? filtered : schoolCourses).slice(0, 8);
+  }, [activeTab, schoolCourses, selectedGrade, gradeCourses]);
+
+  const heroPrimarySubject = gradeSubjects[0];
+
+  const submitSearch = (event: React.FormEvent) => {
+    event.preventDefault();
+    const query = [search.trim(), selectedGradeLabel?.[isArabic ? 'ar' : 'en']].filter(Boolean).join(' ');
+    navigate(`/courses${query ? `?q=${encodeURIComponent(query)}` : ''}`);
+  };
 
   return (
-    <div className="home-v2">
-      {/* 1. Editorial EdTech Hero */}
-      <section className="home-v2-hero">
-        <div className="courses-container home-v2-hero-grid">
-          <div className="home-v2-hero-copy">
-            <span className="home-v2-pill">
-              <Sparkles size={14} />
-              <span>{t('Bilingual Tech & Coding Academy · EN & AR', 'أكاديمية التقنية والبرمجة ثنائية اللغة · عربي وEN')}</span>
-            </span>
-
+    <div className="nat-home">
+      <section className="nat-hero">
+        <div className="nat-hero-orbit nat-hero-orbit-one" aria-hidden="true" />
+        <div className="nat-hero-orbit nat-hero-orbit-two" aria-hidden="true" />
+        <div className="courses-container nat-hero-layout">
+          <div className="nat-hero-copy">
+            <div className="nat-eyebrow">
+              <span className="nat-eyebrow-dot" />
+              {t('EGYPTIAN CURRICULUM · 2026–2027', 'المناهج المصرية · 2026–2027')}
+            </div>
             <h1>
-              {lang === 'ar' ? (
-                <>
-                  أتقن <span>مهارات البرمجة</span> وابنِ مستقبلك التقني بثقة
-                </>
+              {isArabic ? (
+                <>كل المنهج في مكان واحد.<br /><span>والتفوق أقرب.</span></>
               ) : (
-                <>
-                  Master In-Demand <span>Tech Skills</span> & Build Your Future
-                </>
+                <>One place for your<br /><span>whole school year.</span></>
               )}
             </h1>
-
-            <p className="home-v2-hero-lead">
+            <p className="nat-hero-lead">
               {t(
-                'Learn through interactive coding labs, live mentor sessions, real-world projects, and verifiable certificates — built for beginners, professionals, and young coders.',
-                'تعلّم عبر مختبرات برمجة تفاعلية وجلسات مباشرة مع خبراء ومشاريع عملية وشهادات معتمدة قابلة للتحقق — للمبتدئين والمحترفين والمبرمجين الصغار.'
+                'Lessons, live classes, homework and smart exams—organized around the Egyptian school curriculum, from Preparatory to Secondary.',
+                'دروس وحصص مباشرة وواجبات وامتحانات ذكية، مرتبة حسب المنهج المصري من المرحلة الإعدادية إلى الثانوية.'
               )}
             </p>
 
-            <form
-              className="home-v2-search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                navigate(`/courses${homeQuery.trim() ? `?q=${encodeURIComponent(homeQuery.trim())}` : ''}`);
-              }}
-            >
-              <Search size={18} className="home-v2-search-icon" aria-hidden="true" />
+            <form className="nat-search" onSubmit={submitSearch}>
+              <Search size={19} aria-hidden="true" />
               <input
-                aria-label={t('Search skills and courses', 'ابحث عن المهارات والدورات')}
-                placeholder={t('Search courses, skills, or tracks...', 'ابحث عن الدورات أو المهارات أو المسارات...')}
-                value={homeQuery}
-                onChange={(event) => setHomeQuery(event.target.value)}
+                aria-label={t('Search a subject or teacher', 'ابحث عن مادة أو مدرس')}
+                placeholder={t('Search a subject, lesson or teacher…', 'ابحث عن مادة أو درس أو مدرس...')}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
               />
-              <button type="submit" className="btn btn-primary">
-                {t('Find Courses', 'ابحث الآن')}
-              </button>
+              <button type="submit">{t('Search', 'ابحث')}</button>
             </form>
 
-            <div className="home-v2-popular-topics">
-              <span>{t('Popular:', 'الأكثر بحثاً:')}</span>
-              {[
-                { labelEn: 'Python', labelAr: 'بايثون', query: 'Python' },
-                { labelEn: 'Full-Stack', labelAr: 'تطوير الويب', query: 'TypeScript' },
-                { labelEn: 'Machine Learning', labelAr: 'التعلم الآلي', query: 'Machine Learning' },
-                { labelEn: 'Kids Coding', labelAr: 'برمجة الأطفال', query: 'Young Coders' },
-                { labelEn: 'UI/UX', labelAr: 'تصميم UI/UX', query: 'UI/UX' },
-              ].map((topic) => (
-                <button
-                  key={topic.query}
-                  type="button"
-                  onClick={() => navigate(`/courses?q=${encodeURIComponent(topic.query)}`)}
-                >
-                  {lang === 'ar' ? topic.labelAr : topic.labelEn}
-                </button>
-              ))}
-            </div>
-
-            <div className="home-v2-hero-actions">
-              <Link to="/courses" className="btn btn-primary home-v2-btn-lg">
-                {t('Explore All Courses', 'استكشف جميع الدورات')} <ArrowRight size={16} />
+            <div className="nat-hero-actions">
+              <Link to="/courses" className="nat-button nat-button-orange">
+                {t('Explore the curriculum', 'استكشف المنهج')} <ArrowRight size={17} />
               </Link>
-              <Link to="/courses?free=true" className="btn btn-outline home-v2-btn-lg">
-                {t('Start with Free Courses', 'ابدأ بالدورات المجانية')}
+              <Link to="/register" className="nat-button nat-button-text">
+                {t('Create a free account', 'أنشئ حساباً مجانياً')}
               </Link>
             </div>
 
-            <div className="home-v2-social-proof">
-              <div className="home-v2-avatar-stack" aria-hidden="true">
-                <span>YS</span>
-                <span>AM</span>
-                <span>MA</span>
-                <span>OK</span>
+            <div className="nat-trust-note">
+              <div className="nat-avatar-stack" aria-hidden="true">
+                <span>م</span><span>س</span><span>ع</span><span>+</span>
               </div>
-              <div>
-                <div className="home-v2-proof-stars">
-                  <Star size={14} fill="#F59E0B" color="#F59E0B" />
+              <span>{t('Made for students, teachers and parents', 'مصممة للطالب والمدرس وولي الأمر')}</span>
+            </div>
+          </div>
+
+          <div className="nat-hero-visual" aria-label={t('Nat3lm student progress preview', 'معاينة تقدم الطالب على نتعلم')}>
+            <div className="nat-progress-card">
+              <div className="nat-progress-top">
+                <div>
+                  <span className="nat-card-kicker">{t('YOUR STUDY SNAPSHOT', 'ملخص مذاكرتك')}</span>
+                  <h2>{t('You’re on your way', 'أنت على الطريق الصحيح')}</h2>
+                </div>
+                <span className="nat-progress-avatar"><GraduationCap size={24} /></span>
+              </div>
+
+              <div className="nat-grade-label">
+                <span>{t('CURRENT GRADE', 'الصف الدراسي')}</span>
+                <strong>{selectedGradeLabel?.[isArabic ? 'ar' : 'en']}</strong>
+                <ChevronDown size={16} aria-hidden="true" />
+                <select
+                  aria-label={t('Choose your grade', 'اختر صفك الدراسي')}
+                  value={selectedGrade}
+                  onChange={(event) => handleSelectGrade(event.target.value)}
+                >
+                  {grades.map((grade) => (
+                    <option key={grade.id} value={grade.id}>{grade[isArabic ? 'ar' : 'en']}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="nat-progress-summary">
+                <div className="nat-progress-ring"><span>72<small>%</small></span></div>
+                <div className="nat-progress-summary-copy">
+                  <strong>{t('Great progress this week', 'تقدم ممتاز هذا الأسبوع')}</strong>
+                  <span>{t('You studied 5 out of 7 days', 'ذاكرت 5 أيام من أصل 7')}</span>
+                  <div className="nat-mini-bars" aria-hidden="true">
+                    {[38, 72, 54, 88, 62, 100, 46].map((height, index) => (
+                      <i key={index} style={{ height: `${height}%` }} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="nat-next-lesson">
+                <span className="nat-next-icon"><BookOpen size={18} /></span>
+                <div>
+                  <span>{t('PICK UP WHERE YOU LEFT OFF', 'أكمل من حيث توقفت')}</span>
                   <strong>
-                    {data?.stats?.avgRating !== null && data?.stats?.avgRating !== undefined && (data?.stats?.totalReviews ?? 0) > 0
-                      ? `${data.stats.avgRating} / 5`
-                      : t('Verified Curriculum', 'مناهج معتمدة')}
+                    {heroPrimarySubject ? heroPrimarySubject[isArabic ? 'nameAr' : 'nameEn'] : t('Mathematics', 'الرياضيات')} ·{' '}
+                    {selectedGradeLabel?.[isArabic ? 'ar' : 'en']}
                   </strong>
-                  <span>
-                    {(data?.stats?.totalReviews ?? 0) > 0
-                      ? `(${data.stats.totalReviews} ${t('reviews', 'تقييم')})`
-                      : t('Hands-on Projects & Labs', 'مشاريع ومختبرات تطبيقية')}
-                  </span>
                 </div>
-                <p>
-                  {t(
-                    `${data?.stats?.publishedCourses ?? allCatalogCourses.length} published courses · ${data?.stats?.activeLearners ?? 0} active enrolled learners`,
-                    `${data?.stats?.publishedCourses ?? allCatalogCourses.length} دورة منشورة · ${data?.stats?.activeLearners ?? 0} متعلم مسجل نشط`
-                  )}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Interactive CODLY Lab Showcase */}
-          <div className="home-v2-hero-visual">
-            <div className="home-v2-lab-window">
-              <div className="home-v2-lab-topbar">
-                <div className="home-v2-lab-dots" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </div>
-                <span className="home-v2-lab-filename">{activeDemo.filename}</span>
-                <span className="home-v2-lab-status">● CODLY LAB</span>
-              </div>
-
-              <div className="home-v2-lab-tabs" role="tablist" aria-label={t('Choose a coding example', 'اختر مثالاً برمجياً')}>
-                {(
-                  [
-                    { id: 'web', labelEn: 'TypeScript', labelAr: 'TypeScript' },
-                    { id: 'python', labelEn: 'Python', labelAr: 'بايثون' },
-                    { id: 'data', labelEn: 'AI & ML', labelAr: 'الذكاء الاصطناعي' },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={demoMode === item.id}
-                    className={demoMode === item.id ? 'is-active' : ''}
-                    onClick={() => {
-                      setDemoMode(item.id);
-                      setLabRan(false);
-                    }}
-                  >
-                    {lang === 'ar' ? item.labelAr : item.labelEn}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="home-v2-lab-run"
-                  onClick={() => setLabRan(true)}
-                >
-                  <Play size={12} fill="currentColor" /> {t('Run', 'تشغيل')}
+                <button type="button" aria-label={t('Browse lessons', 'تصفح الدروس')} onClick={() => navigate('/courses')}>
+                  <ArrowRight size={17} />
                 </button>
               </div>
-
-              <pre className="home-v2-lab-code">
-                <code>{activeDemo.code}</code>
-              </pre>
-
-              <div className={`home-v2-lab-console${labRan ? ' is-fresh' : ''}`}>
-                <span className="home-v2-console-label">{t('OUTPUT', 'النتيجة')}</span>
-                <code>{activeDemo.output}</code>
-              </div>
-
-              <div className="home-v2-lab-metrics">
-                <div>
-                  <strong>{data?.stats?.courses ?? fallbackCourses.length}+</strong>
-                  <span>{t('Practical Courses', 'دورات عملية')}</span>
-                </div>
-                <div>
-                  <strong>{data?.categories?.length ?? fallbackCategories.length}</strong>
-                  <span>{t('Tech Disciplines', 'تخصصات تقنية')}</span>
-                </div>
-                <div>
-                  <strong>{t('EN + AR', 'عربي + EN')}</strong>
-                  <span>{t('Full RTL Support', 'دعم كامل للغتين')}</span>
-                </div>
-              </div>
             </div>
 
-            <div className="home-v2-lab-highlights">
-              <div className="home-v2-float-card">
-                <span className="home-v2-float-icon is-mint">
-                  <ShieldCheck size={18} />
-                </span>
-                <div>
-                  <strong>{t('Verified Certificates', 'شهادات معتمدة')}</strong>
-                  <span>{t('Publicly verifiable ID', 'رقم تحقق عام ومباشر')}</span>
-                </div>
-              </div>
-
-              <div className="home-v2-float-card">
-                <span className="home-v2-float-icon is-purple">
-                  <Video size={18} />
-                </span>
-                <div>
-                  <strong>{t('Live Mentor Sessions', 'جلسات مباشرة')}</strong>
-                  <span>{t('Weekly Q&A & code reviews', 'مراجعة كود أسبوعية')}</span>
-                </div>
-              </div>
+            <div className="nat-floating-note">
+              <span><Check size={16} /></span>
+              <div><strong>{t('Exam ready!', 'أنت جاهز للامتحان!')}</strong><small>{t('Your revision plan is on track', 'خطة مراجعتك ماشية تمام')}</small></div>
+            </div>
+            <div className="nat-visual-caption">
+              <span className="nat-caption-star">✳</span>
+              {t('A clearer way to learn', 'طريقة أوضح للتعلم')}
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. Impact Stats & Industry Tools Strip */}
-      <section className="home-v2-trust-band">
+      <section className="nat-grade-section">
         <div className="courses-container">
-          <div className="home-v2-stats-row">
-            <div className="home-v2-stat-item">
-              <strong>{data?.stats?.activeLearners ?? 0}</strong>
-              <span>{t('Active Enrolled Learners', 'متعلم مسجل نشط')}</span>
-            </div>
-            <div className="home-v2-stat-item">
-              <strong>{data?.stats?.completionRate ?? 0}%</strong>
-              <span>{t('Average Course Progress', 'متوسط تقدم الدورات')}</span>
-            </div>
-            <div className="home-v2-stat-item">
-              <strong>{data?.stats?.codingLabsCount ?? 0}</strong>
-              <span>{t('Published Coding Labs', 'مختبرات برمجية منشورة')}</span>
-            </div>
-            <div className="home-v2-stat-item">
-              <strong>{data?.stats?.publishedCourses ?? allCatalogCourses.length}</strong>
-              <span>{t('Published Courses', 'دورة منشورة')}</span>
-            </div>
-          </div>
-
-          <div className="home-v2-tools-row">
-            <span className="home-v2-tools-label">{t('INDUSTRY STACK TAUGHT AT CODLY', 'التقنيات الحديثة التي تتعلمها في كودلي')}</span>
-            <div className="home-v2-tools-pills">
-              {['TypeScript', 'React', 'Python', 'PostgreSQL', 'Node.js', 'Docker', 'Kubernetes', 'Figma'].map((tool) => (
-                <span key={tool}>{tool}</span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Explore by Discipline (Live Dynamic Learning Tracks Grid) */}
-      <section className="home-v2-section">
-        <div className="courses-container">
-          <div className="home-v2-section-head">
+          <div className="nat-section-intro">
             <div>
-              <span className="home-v2-eyebrow">
-                {t('EXPLORE DISCIPLINES', 'استكشف التخصصات')}
-                <span className="home-v2-live-sync-pill">
-                  <i aria-hidden="true" />
-                  {allCatalogCourses.length} {t('Live Courses', 'دورة متاحة')}
-                </span>
-              </span>
-              <h2>{t('Choose Your Learning Track', 'اختر مسار التعلم المناسب لك')}</h2>
-              <p>
-                {t(
-                  'Curated computer science, software engineering, design, and youth coding tracks — counts update live as new courses are published.',
-                  'مسارات منظمة في هندسة البرمجيات والذكاء الاصطناعي والتصميم وبرمجة الأطفال — تتحدث الأعداد تلقائياً مع كل دورة جديدة.'
-                )}
-              </p>
+              <span className="nat-section-kicker">{t('START WITH YOUR GRADE', 'ابدأ باختيار صفك')}</span>
+              <h2>{t('Your year. Your curriculum.', 'صفك. منهجك. خطتك.')}</h2>
+              <p>{t('Pick your grade to find the right subjects, lessons and revision plan.', 'اختار صفك عشان تلاقي موادك ودروسك وخطة المراجعة المناسبة.')}</p>
             </div>
-            <Link to="/courses" className="btn btn-outline">
-              {t('Browse All Courses', 'تصفح جميع الدورات')} <ArrowRight size={15} />
-            </Link>
+            <span className="nat-year-badge"><CalendarDays size={16} /> {t('Academic year 2026–2027', 'العام الدراسي 2026–2027')}</span>
           </div>
 
-          <div className="home-v2-cat-grid">
-            {liveTracks.map((track) => {
-              const count = track.courses.length;
-              const style = categoryMeta[track.slug] ?? { icon: <BookOpen size={20} />, accent: 'indigo' };
-              const latestTitle = track.latestCourse
-                ? lang === 'ar'
-                  ? track.latestCourse.titleAr || track.latestCourse.titleEn
-                  : track.latestCourse.titleEn
-                : null;
-
-              return (
-                <Link
-                  key={track.id}
-                  to={`/courses?category=${track.slug}`}
-                  className="home-v2-cat-card"
-                >
-                  <div className="home-v2-cat-top">
-                    <span className={`home-v2-cat-icon is-${style.accent}`}>{style.icon}</span>
-                    <div className="home-v2-cat-badges">
-                      {track.hasNewCourse && (
-                        <span className="home-v2-cat-new-pill">{t('NEW', 'جديد')}</span>
-                      )}
-                      <span className="home-v2-cat-count">
-                        {count} {t(count === 1 ? 'Course' : 'Courses', 'دورة')}
-                      </span>
-                    </div>
-                  </div>
-                  <h3>{lang === 'ar' ? track.nameAr : track.nameEn}</h3>
-                  <p>{lang === 'ar' ? track.descriptionAr : track.descriptionEn}</p>
-
-                  {latestTitle && (
-                    <div className="home-v2-cat-latest" title={latestTitle}>
-                      <Sparkles size={12} />
-                      <span>
-                        <strong>{t('Latest:', 'الأحدث:')}</strong> {latestTitle}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="home-v2-cat-footer">
-                    <span>{(lang === 'ar' ? track.topicsAr : track.topicsEn).slice(0, 2).join(' · ')}</span>
-                    <ArrowRight size={15} className="home-v2-cat-arrow" />
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Featured Courses (UNTOUCHED Unified CourseCard) */}
-      <section className="home-v2-section home-v2-surface-band">
-        <div className="courses-container">
-          <div className="home-v2-section-head">
-            <div>
-              <span className="home-v2-eyebrow">{t('FEATURED CURRICULUM', 'الدورات المختارة')}</span>
-              <h2>{t('Most Popular Courses on CODLY', 'أشهر الدورات التدريبية على كودلي')}</h2>
-              <p>
-                {t(
-                  'Production-grade curricula taught by experienced engineers, designers, and youth coding mentors.',
-                  'مناهج عملية يقدمها مهندسون ومصممون ومرشدو برمجة بخبرات واقعية.'
-                )}
-              </p>
-            </div>
-            <Link to="/courses" className="btn btn-primary">
-              {t('View Full Catalog', 'عرض الكتالوج الكامل')} <ArrowRight size={15} />
-            </Link>
-          </div>
-
-          <div className="home-v2-filter-tabs" role="tablist" aria-label={t('Filter featured courses', 'تصفية الدورات المميزة')}>
-            {(
-              [
-                { id: 'all', labelEn: 'All Featured', labelAr: 'الأكثر تميزاً' },
-                { id: 'web-mobile', labelEn: 'Web, Mobile & Cloud', labelAr: 'الويب والجوال والسحابة' },
-                { id: 'data-ai', labelEn: 'Python & AI', labelAr: 'بايثون والذكاء الاصطناعي' },
-                { id: 'kids-design', labelEn: 'Kids & UI/UX Design', labelAr: 'الأطفال والتصميم' },
-              ] as const
-            ).map((tab) => (
+          <div className="nat-grade-grid">
+            {grades.map((grade, index) => (
               <button
-                key={tab.id}
+                key={grade.id}
                 type="button"
-                role="tab"
-                aria-selected={featuredTab === tab.id}
-                className={featuredTab === tab.id ? 'is-active' : ''}
-                onClick={() => setFeaturedTab(tab.id)}
+                className={`nat-grade-tile${selectedGrade === grade.id ? ' is-selected' : ''}`}
+                onClick={() => handleSelectGrade(grade.id)}
               >
-                {lang === 'ar' ? tab.labelAr : tab.labelEn}
+                <span className="nat-grade-index">0{index + 1}</span>
+                <strong>{grade[isArabic ? 'ar' : 'en']}</strong>
+                <span className="nat-grade-arrow"><ArrowRight size={16} /></span>
               </button>
             ))}
           </div>
 
-          {isLoading ? (
-            <div className="home-courses-grid">
-              {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="skeleton" style={{ height: '340px' }} />
-              ))}
+          <div className="nat-term-note">
+            <span className="nat-term-mark"><BookOpen size={17} /></span>
+            <span>{t('Every subject follows the official curriculum, organized by term, unit and lesson.', 'كل مادة متقسمة حسب المنهج الرسمي: ترم، وحدة، ودرس.')}</span>
+            <Link to="/courses">{t('Browse all subjects', 'كل المواد')} <ArrowRight size={14} /></Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="nat-subject-section">
+        <div className="courses-container">
+          <div className="nat-section-intro">
+            <div>
+              <span className="nat-section-kicker">
+                {t('SUBJECTS FOR', 'مواد')} · {selectedGradeLabel?.[isArabic ? 'ar' : 'en']}
+              </span>
+              <h2>{t('A stronger start in every subject.', 'ابدأ أقوى في كل مادة.')}</h2>
+              <p>{t('Learn from trusted teachers with clear explanations and practice built around your curriculum.', 'اتعلم مع مدرسين متخصصين، شرح واضح، وتدريبات على منهجك.')}</p>
             </div>
-          ) : (
-            <div className="home-courses-grid">
-              {visibleFeaturedCourses.map((course: Record<string, any>) => (
-                <CourseCard key={course.id} course={course} />
-              ))}
+            <Link to={`/courses?q=${encodeURIComponent(selectedGradeLabel?.[isArabic ? 'ar' : 'en'] || '')}`} className="nat-inline-link">
+              {t('View grade subjects', 'عرض مواد الصف')} <ArrowRight size={16} />
+            </Link>
+          </div>
+
+          <div className="nat-subject-grid">
+            {gradeSubjects.map((subject, index) => (
+              <Link
+                to={`/courses?category=${encodeURIComponent(subject.slug)}&q=${encodeURIComponent(selectedGradeLabel?.[isArabic ? 'ar' : 'en'] || '')}`}
+                className={`nat-subject-card nat-subject-${index % 4}`}
+                key={subject.id}
+              >
+                <span className="nat-subject-icon">{subjectIcons[index % subjectIcons.length]}</span>
+                <span className="nat-subject-arrow"><ArrowDownLeft size={17} /></span>
+                <strong>{subject[isArabic ? 'nameAr' : 'nameEn']}</strong>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#202B70', opacity: 0.8 }}>
+                  {selectedGradeLabel?.[isArabic ? 'ar' : 'en']}
+                </span>
+                <span className="nat-subject-detail">{subject[isArabic ? 'descriptionAr' : 'descriptionEn']}</span>
+                <span className="nat-subject-footer">
+                  {t('Explore subject', 'استكشف المادة')} <ArrowRight size={14} />
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          <div style={{ marginTop: '2.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.3rem', color: '#20243A' }}>
+                  {t('Courses for', 'مواد وكورسات')} {selectedGradeLabel?.[isArabic ? 'ar' : 'en']}
+                </h3>
+                <p style={{ margin: '0.25rem 0 0', color: '#747B91', fontSize: '0.9rem' }}>
+                  {t(
+                    'Automatically updated based on the grade selected above.',
+                    'تتغير تلقائياً حسب الصف الدراسي المختار من القائمة.'
+                  )}
+                </p>
+              </div>
+              <span className="nat-course-grade">
+                <GraduationCap size={16} /> {gradeCourses.length} {t('subjects', 'مادة')}
+              </span>
+            </div>
+            {isLoading ? (
+              <div className="home-courses-grid">
+                {[1, 2, 3, 4].map((n) => (
+                  <div key={n} className="skeleton" style={{ height: 330 }} />
+                ))}
+              </div>
+            ) : (
+              <div className="home-courses-grid">
+                {gradeCourses.map((course: Record<string, any>) => (
+                  <CourseCard key={course.id} course={course} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {gradeTeachers.length > 0 && (
+            <div style={{ marginTop: '2rem', padding: '1.25rem', borderRadius: '16px', background: '#FFFFFF', border: '1px solid #E5E8F0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.9rem' }}>
+                <strong style={{ color: '#202B70', fontSize: '1rem' }}>
+                  {t('Teachers for', 'مدرسو')} {selectedGradeLabel?.[isArabic ? 'ar' : 'en']}
+                </strong>
+                <span className="nat-badge nat-badge-orange">{gradeTeachers.length} {t('teachers', 'مدرسين')}</span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+                {gradeTeachers.map((teacher) => (
+                  <Link
+                    key={teacher.id}
+                    to={`/courses?q=${encodeURIComponent(teacher.name)}`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      padding: '0.5rem 0.85rem',
+                      borderRadius: '999px',
+                      background: '#F7F8FC',
+                      border: '1px solid #E5E8F0',
+                      textDecoration: 'none',
+                      color: '#20243A',
+                      fontSize: '0.86rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <GraduationCap size={15} color="#202B70" />
+                    <span>{teacher.name}</span>
+                    {teacher.subject && <span style={{ color: '#747B91', fontWeight: 500 }}>· {teacher.subject}</span>}
+                  </Link>
+                ))}
+              </div>
             </div>
           )}
         </div>
       </section>
 
-      {/* 5. Structured Career Learning Paths (Deep Navy Contrast Band) */}
-      <section className="home-v2-dark-band">
+      <section className="nat-feature-band">
+        <div className="courses-container nat-feature-layout">
+          <div className="nat-feature-heading">
+            <span className="nat-section-kicker">{t('MORE THAN LESSONS', 'مش مجرد دروس')}</span>
+            <h2>{isArabic ? <>سنة دراسية كاملة،<br />كلها في مكان واحد.</> : <>A whole school year,<br />working together.</>}</h2>
+            <p>{t('From the first lesson to the final exam, everything connects.', 'من أول درس لحد آخر امتحان، كل حاجة متصلة ببعض.')}</p>
+            <Link to="/register" className="nat-button nat-button-orange">{t('Get started', 'ابدأ دلوقتي')} <ArrowRight size={16} /></Link>
+          </div>
+
+          <div className="nat-feature-list">
+            {[
+              { icon: <Video size={20} />, en: 'Live classes', ar: 'حصص مباشرة', subEn: 'Learn face-to-face with your teacher.', subAr: 'اتعلم مع مدرسك بشكل مباشر.' },
+              { icon: <ClipboardCheck size={20} />, en: 'Smart exams & homework', ar: 'امتحانات وواجبات ذكية', subEn: 'Practice, submit, and understand every result.', subAr: 'حل وسلّم وافهم نتيجة كل امتحان.' },
+              { icon: <TrendingUp size={20} />, en: 'Real progress tracking', ar: 'متابعة حقيقية للتقدم', subEn: 'See strengths and what to work on next.', subAr: 'اعرف نقاط قوتك وإيه اللي تراجعه بعد كده.' },
+              { icon: <Users size={20} />, en: 'One place for your family', ar: 'مكان واحد للأسرة كلها', subEn: 'Students, teachers and parents stay connected.', subAr: 'الطالب والمدرس وولي الأمر على تواصل.' },
+            ].map((item, index) => (
+              <article className="nat-feature-row" key={item.en}>
+                <span className={`nat-feature-icon tone-${index}`} aria-hidden="true">{item.icon}</span>
+                <div><h3>{isArabic ? item.ar : item.en}</h3><p>{isArabic ? item.subAr : item.subEn}</p></div>
+                <Check size={17} className="nat-feature-check" />
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="nat-courses-section">
         <div className="courses-container">
-          <div className="home-v2-section-head is-dark">
+          <div className="nat-section-intro">
             <div>
-              <span className="home-v2-eyebrow is-mint">{t('STRUCTURED ROADMAPS', 'مسارات تعليمية منظمة')}</span>
-              <h2>{t('Follow a Proven Path from First Line to Mastery', 'اتبع مساراً واضحاً من البداية حتى الاحتراف')}</h2>
-              <p>
-                {t(
-                  'Not sure where to start? Our multi-course career tracks combine theory, hands-on labs, and capstone portfolios in the right order.',
-                  'غير متأكد من أين تبدأ؟ مساراتنا المهنية تجمع بين الدورات والمختبرات والمشاريع النهائية بالترتيب الصحيح.'
-                )}
-              </p>
+              <span className="nat-section-kicker">{t('LEARN AT YOUR PACE', 'ذاكر بطريقتك')}</span>
+              <h2>{t('Popular lessons & courses.', 'دروس وكورسات عليها إقبال.')}</h2>
+              <p>{t('Choose a grade and explore lessons made for the Egyptian curriculum.', 'اختار صفك واستكشف دروس معمولة على المنهج المصري.')}</p>
             </div>
-            <Link to="/paths" className="btn btn-mint">
-              {t('Explore All Paths', 'استكشف كل المسارات')} <ArrowRight size={15} />
+            <Link to="/courses" className="nat-inline-link">{t('Browse the library', 'تصفح المكتبة')} <ArrowRight size={16} /></Link>
+          </div>
+
+          <div className="nat-course-controls">
+            <div className="nat-course-tabs" role="tablist" aria-label={t('Filter by school stage', 'تصفية حسب المرحلة الدراسية')}>
+              {([
+                { id: 'all', en: 'All lessons', ar: 'كل الدروس' },
+                { id: 'preparatory', en: 'Preparatory', ar: 'إعدادي' },
+                { id: 'secondary', en: 'Secondary', ar: 'ثانوي' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  className={activeTab === tab.id ? 'is-active' : ''}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  {tab[isArabic ? 'ar' : 'en']}
+                </button>
+              ))}
+            </div>
+            <span className="nat-course-grade"><GraduationCap size={16} /> {selectedGradeLabel?.[isArabic ? 'ar' : 'en']}</span>
+          </div>
+
+          {isLoading ? (
+            <div className="home-courses-grid">{[1, 2, 3, 4].map((n) => <div key={n} className="skeleton" style={{ height: 330 }} />)}</div>
+          ) : featuredCourses.length ? (
+            <div className="home-courses-grid">{featuredCourses.map((course: Record<string, any>) => <CourseCard key={course.id} course={course} />)}</div>
+          ) : (
+            <div className="nat-empty-courses">
+              <BookOpen size={24} />
+              <strong>{t('More lessons are on the way', 'دروس أكتر قريباً')}</strong>
+              <span>{t('Browse all subjects to find what you need.', 'تصفح المواد عشان تلاقي اللي محتاجه.')}</span>
+              <Link to="/courses">{t('Explore subjects', 'استكشف المواد')} <ArrowRight size={14} /></Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="nat-roles-section">
+        <div className="courses-container">
+          <div className="nat-roles-heading">
+            <span className="nat-section-kicker">{t('BETTER TOGETHER', 'التعلم أحلى مع بعض')}</span>
+            <h2>{t('Made for every part of your school life.', 'نتعلم معمولة لكل حد في رحلتك الدراسية.')}</h2>
+          </div>
+          <div className="nat-role-grid">
+            <Link to="/student" className="nat-role-card">
+              <span className="nat-role-number">01 / {t('STUDENT', 'الطالب')}</span>
+              <GraduationCap size={25} />
+              <h3>{t('Your learning, in one place.', 'مذاكرتك كلها في مكان واحد.')}</h3>
+              <p>{t('Lessons, exams, homework and a clear picture of your progress.', 'دروس وامتحانات وواجبات وصورة واضحة عن تقدمك.')}</p>
+              <span>{t('Student dashboard', 'لوحة الطالب')} <ArrowRight size={15} /></span>
+            </Link>
+            <Link to="/instructor" className="nat-role-card">
+              <span className="nat-role-number">02 / {t('TEACHER', 'المدرس')}</span>
+              <BookOpen size={25} />
+              <h3>{t('Teach with impact.', 'خلّي شرحك يفرق.')}</h3>
+              <p>{t('Create lessons, manage classes, and follow each student’s results.', 'أنشئ دروسك، أدر فصولك، وتابع نتيجة كل طالب.')}</p>
+              <span>{t('Teacher dashboard', 'لوحة المدرس')} <ArrowRight size={15} /></span>
+            </Link>
+            <Link to="/parent" className="nat-role-card">
+              <span className="nat-role-number">03 / {t('PARENT', 'ولي الأمر')}</span>
+              <ShieldCheck size={25} />
+              <h3>{t('Stay close to their progress.', 'خليك قريب من تقدم ابنك.')}</h3>
+              <p>{t('Keep up with attendance, grades and upcoming work.', 'تابع الحضور والدرجات والواجبات اللي جاية.')}</p>
+              <span>{t('Parent dashboard', 'لوحة ولي الأمر')} <ArrowRight size={15} /></span>
             </Link>
           </div>
-
-          <div className="home-v2-paths-grid">
-            {careerPaths.map((path) => (
-              <article key={path.id} className={`home-v2-path-card is-${path.accent}`}>
-                <div className="home-v2-path-top">
-                  <span className="home-v2-path-tag">{lang === 'ar' ? path.tagAr : path.tagEn}</span>
-                  <span className="home-v2-path-hours">{lang === 'ar' ? path.hoursAr : path.hours}</span>
-                </div>
-                <h3>{lang === 'ar' ? path.titleAr : path.titleEn}</h3>
-                <p>{lang === 'ar' ? path.descAr : path.descEn}</p>
-
-                <ol className="home-v2-path-steps">
-                  {(lang === 'ar' ? path.stepsAr : path.stepsEn).map((step, idx) => (
-                    <li key={step}>
-                      <span>0{idx + 1}</span>
-                      <strong>{step}</strong>
-                    </li>
-                  ))}
-                </ol>
-
-                <div className="home-v2-path-bottom">
-                  <span className="home-v2-path-level">{lang === 'ar' ? path.levelAr : path.levelEn}</span>
-                  <Link to={path.href} className="home-v2-path-link">
-                    {t('Start Track', 'ابدأ المسار')} <ArrowRight size={15} />
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
         </div>
       </section>
 
-      {/* 6. How CODLY Works + Platform Ecosystem */}
-      <section className="home-v2-section">
+      <section className="nat-final-cta">
         <div className="courses-container">
-          <div className="home-v2-section-head is-centered">
-            <span className="home-v2-eyebrow">{t('THE CODLY METHODOLOGY', 'منهجية كودلي التعليمية')}</span>
-            <h2>{t('Designed for Real Skill Mastery, Not Passive Watching', 'صُممت لإتقان المهارات عملياً، لا للمشاهدة السلبية')}</h2>
-            <p>
-              {t(
-                'Every course follows a structured learn-practice-build-verify loop that turns curiosity into a portfolio employers trust.',
-                'كل دورة تتبع حلقة منظمة من التعلم والتطبيق والبناء والتحقق، لتحوّل شغفك إلى مشاريع وشهادات موثوقة.'
-              )}
-            </p>
-          </div>
-
-          <div className="home-v2-steps-grid">
-            {learningSteps.map((step, index) => (
-              <article className="home-v2-step-card" key={step.titleEn}>
-                <div className="home-v2-step-top">
-                  <span className="home-v2-step-icon">{step.icon}</span>
-                  <span className="home-v2-step-num">{String(index + 1).padStart(2, '0')}</span>
-                </div>
-                <h3>{lang === 'ar' ? step.titleAr : step.titleEn}</h3>
-                <p>{lang === 'ar' ? step.bodyAr : step.bodyEn}</p>
-                <Link to={step.href} className="home-v2-step-link">
-                  {lang === 'ar' ? step.actionAr : step.actionEn} <ArrowRight size={14} />
-                </Link>
-              </article>
-            ))}
-          </div>
-
-          {/* Ecosystem Portals (Students / Parents / Mentors & Teams) */}
-          <div className="home-v2-ecosystem-grid">
-            {ecosystemPortals.map((portal) => (
-              <article key={portal.titleEn} className="home-v2-portal-card">
-                <div className="home-v2-portal-header">
-                  <span className="home-v2-portal-icon">{portal.icon}</span>
-                  <span className="home-v2-portal-badge">{lang === 'ar' ? portal.badgeAr : portal.badgeEn}</span>
-                </div>
-                <h3>{lang === 'ar' ? portal.titleAr : portal.titleEn}</h3>
-                <p>{lang === 'ar' ? portal.bodyAr : portal.bodyEn}</p>
-                <ul className="home-v2-portal-list">
-                  {(lang === 'ar' ? portal.pointsAr : portal.pointsEn).map((point) => (
-                    <li key={point}>
-                      <CheckCircle2 size={15} />
-                      <span>{point}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Link to={portal.href} className="home-v2-portal-link">
-                  {lang === 'ar' ? portal.ctaAr : portal.ctaEn} <ArrowRight size={15} />
-                </Link>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 7. Meet Our Expert Instructors */}
-      <section className="home-v2-section home-v2-surface-band">
-        <div className="courses-container">
-          <div className="home-v2-section-head">
+          <div className="nat-final-card">
+            <div className="nat-final-decoration" aria-hidden="true">ن</div>
             <div>
-              <span className="home-v2-eyebrow">{t('LEARN FROM PRACTITIONERS', 'تعلّم من خبراء المجال')}</span>
-              <h2>{t('Meet Your CODLY Mentors & Instructors', 'تعرّف على مدربي ومرشدي كودلي')}</h2>
-              <p>
-                {t(
-                  'Industry engineers, researchers, and youth educators committed to reviewing your code and guiding your growth.',
-                  'مهندسون وباحثون ومعلّمون متخصصون يرافقونك بمراجعة أكوادك وتوجيه تطورك خطوة بخطوة.'
-                )}
-              </p>
+              <span className="nat-section-kicker">{t('YOUR NEXT CHAPTER STARTS HERE', 'بدايتك الجديدة من هنا')}</span>
+              <h2>{t('Ready to make this your best school year?', 'جاهز تخلي السنة دي أحسن سنة دراسية؟')}</h2>
+              <p>{t('Create your free account and start with your grade, your subjects, your goals.', 'أنشئ حسابك المجاني وابدأ بصفك وموادك وأهدافك.')}</p>
             </div>
-            <Link to="/courses" className="btn btn-outline">
-              {t('See Their Courses', 'شاهد دوراتهم')} <ArrowRight size={15} />
-            </Link>
+            <Link to="/register" className="nat-button nat-button-orange">{t('Join Nat3lm for free', 'انضم لنتعلم مجاناً')} <ArrowRight size={17} /></Link>
           </div>
-
-          <div className="home-v2-instructors-grid">
-            {instructors.map((inst) => (
-              <article key={inst.name} className="home-v2-instructor-card">
-                <div className="home-v2-instructor-head">
-                  <div className="home-v2-instructor-avatar" style={{ background: inst.gradient }}>
-                    {inst.initials}
-                  </div>
-                  <div>
-                    <h3>{inst.name}</h3>
-                    <span className="home-v2-instructor-role">{lang === 'ar' ? inst.roleAr : inst.roleEn}</span>
-                  </div>
-                </div>
-                <span className="home-v2-instructor-chip">{lang === 'ar' ? inst.specialtyAr : inst.specialtyEn}</span>
-                <p>{lang === 'ar' ? inst.bioAr : inst.bioEn}</p>
-                <div className="home-v2-instructor-stats">
-                  <span>
-                    <Users size={13} /> {inst.students} {t('learners', 'متعلم')}
-                  </span>
-                  <span>
-                    <Star size={13} fill="#F59E0B" color="#F59E0B" /> {inst.rating}
-                  </span>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 8. Learner & Parent Success Stories */}
-      <section className="home-v2-section">
-        <div className="courses-container">
-          <div className="home-v2-section-head is-centered">
-            <span className="home-v2-eyebrow">{t('COMMUNITY OUTCOMES', 'قصص نجاح مجتمع كودلي')}</span>
-            <h2>{t('Loved by Students, Career Switchers & Parents', 'آراء طلابنا وأولياء الأمور حول تجربتهم')}</h2>
-            <p>
-              {t(
-                'Real progress from learners building portfolios, acing interviews, and discovering the joy of coding.',
-                'نتائج حقيقية لمتعلمين يبنون ملفات أعمال قوية وينجحون في المقابلات ويكتشفون متعة البرمجة.'
-              )}
-            </p>
-          </div>
-
-          <div className="home-v2-testimonials-grid">
-            {testimonials.map((item) => (
-              <article key={item.name} className="home-v2-testimonial-card">
-                <div className="home-v2-testimonial-top">
-                  <div className="home-v2-stars" aria-label="5 out of 5 stars">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Star key={star} size={14} fill="#F59E0B" color="#F59E0B" />
-                    ))}
-                  </div>
-                  <Quote size={20} className="home-v2-quote-icon" aria-hidden="true" />
-                </div>
-                <p className="home-v2-testimonial-body">“{lang === 'ar' ? item.quoteAr : item.quoteEn}”</p>
-                <div className="home-v2-testimonial-author">
-                  <span className="home-v2-testimonial-avatar">{item.initials}</span>
-                  <div>
-                    <strong>{item.name}</strong>
-                    <span>
-                      {lang === 'ar' ? item.roleAr : item.roleEn} · {lang === 'ar' ? item.trackAr : item.trackEn}
-                    </span>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 9. Final Conversion CTA Banner */}
-      <section className="home-v2-cta-wrap">
-        <div className="courses-container">
-          <div className="home-v2-cta-banner">
-            <div className="home-v2-cta-copy">
-              <span className="home-v2-eyebrow is-mint">{t('START TODAY — FREE ACCESS AVAILABLE', 'ابدأ اليوم — دورات مجانية متاحة')}</span>
-              <h2>{t('Ready to Code Your Future with CODLY?', 'مستعد لبرمجة مستقبلك مع كودلي؟')}</h2>
-              <p>
-                {t(
-                  'Create a free account to explore interactive coding lessons, join live sessions, or unlock unlimited access with CODLY Pro.',
-                  'أنشئ حساباً مجانياً لتجربة الدروس البرمجية التفاعلية والانضمام للجلسات المباشرة، أو افتح الوصول الشامل بباقة كودلي برو.'
-                )}
-              </p>
-            </div>
-            <div className="home-v2-cta-actions">
-              <Link to="/register" className="btn btn-mint home-v2-btn-lg">
-                {t('Create Free Account', 'إنشاء حساب مجاني')} <ArrowRight size={16} />
-              </Link>
-              <Link to="/pricing" className="btn home-v2-btn-ghost home-v2-btn-lg">
-                {t('View Membership Plans', 'عرض خطط الاشتراك')}
-              </Link>
-            </div>
+          <div className="nat-footnote">
+            <span><Clock3 size={14} /> {t('Study on your schedule', 'ذاكر في الوقت اللي يناسبك')}</span>
+            <span><ShieldCheck size={14} /> {t('A safe space to learn', 'مساحة آمنة للتعلم')}</span>
+            <span><Sparkles size={14} /> {t('Arabic & English', 'عربي وإنجليزي')}</span>
           </div>
         </div>
       </section>

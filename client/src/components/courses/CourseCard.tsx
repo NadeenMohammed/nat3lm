@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, Heart, Play, Star, Users } from 'lucide-react';
 import { usePlatform } from '../../context/PlatformContext';
-import { fallbackCourses } from '../../data/catalogFallback';
+import { fallbackCourses, type SchoolSubjectSlug } from '../../data/catalogFallback';
 
-export type CourseCoverTheme =
+export type CourseCoverTheme = SchoolSubjectSlug
   | 'fullstack'
   | 'python'
   | 'kids'
@@ -38,7 +38,19 @@ function readWishlist(): string[] {
 }
 
 export function resolveCoverTheme(course: Record<string, any>): CourseCoverTheme {
-  if (course.coverTheme) return course.coverTheme;
+  const schoolThemes: SchoolSubjectSlug[] = [
+    'arabic',
+    'english',
+    'mathematics',
+    'science',
+    'physics',
+    'chemistry',
+    'biology',
+    'history',
+    'geography',
+  ];
+  if (schoolThemes.includes(course.category?.slug)) return course.category.slug;
+  if (schoolThemes.includes(course.coverTheme)) return course.coverTheme;
   const slug = `${course.slug || ''} ${course.category?.slug || ''} ${course.titleEn || ''}`.toLowerCase();
   if (slug.includes('python')) return 'python';
   if (slug.includes('machine') || slug.includes('ml') || slug.includes('ai') || slug.includes('data')) return 'ml';
@@ -101,6 +113,14 @@ export function getCourseMetadata(course: Record<string, any>): CourseMetadata {
   };
 }
 
+export function formatCoursePrice(amount: number, lang: 'en' | 'ar'): string {
+  return new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-EG', {
+    style: 'currency',
+    currency: 'EGP',
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
 export function formatCourseDuration(minutes: number, lang: 'en' | 'ar'): string {
   if (!minutes || minutes <= 0) {
     return lang === 'ar' ? '0 د' : '0m';
@@ -124,41 +144,31 @@ export function getShortCategoryLabel(course: Record<string, any>, lang: 'en' | 
   const slug = course.category?.slug;
   if (lang === 'ar') {
     switch (slug) {
-      case 'web-development':
-        return 'تطوير الويب';
-      case 'data-ai':
-        return 'البيانات والذكاء';
-      case 'kids-coding':
-        return 'برمجة الأطفال';
-      case 'mobile-development':
-        return 'تطبيقات الجوال';
-      case 'cybersecurity':
-        return 'أمن سيبراني';
-      case 'cloud-devops':
-        return 'السحابة';
-      case 'ui-ux-design':
-        return 'UI/UX';
+      case 'arabic': return 'اللغة العربية';
+      case 'english': return 'اللغة الإنجليزية';
+      case 'mathematics': return 'الرياضيات';
+      case 'science': return 'العلوم';
+      case 'physics': return 'الفيزياء';
+      case 'chemistry': return 'الكيمياء';
+      case 'biology': return 'الأحياء';
+      case 'history': return 'التاريخ';
+      case 'geography': return 'الجغرافيا';
       default:
-        return course.category?.nameAr || course.category?.nameEn || 'تقنية';
+        return course.category?.nameAr || course.category?.nameEn || 'مادة دراسية';
     }
   }
   switch (slug) {
-    case 'web-development':
-      return 'Web Dev';
-    case 'data-ai':
-      return 'Data & AI';
-    case 'kids-coding':
-      return 'Kids';
-    case 'mobile-development':
-      return 'Mobile';
-    case 'cybersecurity':
-      return 'Security';
-    case 'cloud-devops':
-      return 'Cloud';
-    case 'ui-ux-design':
-      return 'UI/UX';
+    case 'arabic': return 'Arabic';
+    case 'english': return 'English';
+    case 'mathematics': return 'Mathematics';
+    case 'science': return 'Science';
+    case 'physics': return 'Physics';
+    case 'chemistry': return 'Chemistry';
+    case 'biology': return 'Biology';
+    case 'history': return 'History';
+    case 'geography': return 'Geography';
     default:
-      return course.category?.nameEn || course.category?.nameAr || 'Tech';
+      return course.category?.nameEn || course.category?.nameAr || 'Subject';
   }
 }
 
@@ -191,6 +201,78 @@ export function getBadgeLabel(badge: CourseMetadata['badge'], lang: 'en' | 'ar')
 }
 
 export const CourseThumbnailArt: React.FC<{ theme: CourseCoverTheme; compact?: boolean }> = ({ theme, compact = false }) => {
+  if (
+    theme === 'arabic' || theme === 'english' || theme === 'mathematics' || theme === 'science'
+    || theme === 'social-studies' || theme === 'physics' || theme === 'chemistry' || theme === 'biology'
+    || theme === 'history' || theme === 'geography' || theme === 'programming-ai'
+    || theme === 'philosophy-logic' || theme === 'psychology-sociology'
+  ) {
+    const subjects: Record<SchoolSubjectSlug, { mark: string; label: string; arabic: string }> = {
+      arabic: { mark: 'ض', label: 'LANGUAGE & LITERATURE', arabic: 'اللغة العربية' },
+      english: { mark: 'Aa', label: 'READING & WRITING', arabic: 'اللغة الإنجليزية' },
+      mathematics: { mark: 'π', label: 'THINK · SOLVE · PROVE', arabic: 'الرياضيات' },
+      science: { mark: 'H₂O', label: 'DISCOVER THE WORLD', arabic: 'العلوم' },
+      'social-studies': { mark: '🌍', label: 'HISTORY · GEOGRAPHY · CIVICS', arabic: 'الدراسات الاجتماعية' },
+      physics: { mark: 'λ', label: 'MATTER · ENERGY · MOTION', arabic: 'الفيزياء' },
+      chemistry: { mark: '⚛', label: 'ATOMS & REACTIONS', arabic: 'الكيمياء' },
+      biology: { mark: '✳', label: 'LIFE & LIVING SYSTEMS', arabic: 'الأحياء' },
+      history: { mark: '𓂀', label: 'EGYPT THROUGH TIME', arabic: 'التاريخ' },
+      geography: { mark: '◎', label: 'PEOPLE · PLACE · PLANET', arabic: 'الجغرافيا' },
+      'programming-ai': { mark: '</>', label: 'ALGORITHMS & AI', arabic: 'البرمجة والذكاء الاصطناعي' },
+      'philosophy-logic': { mark: 'Φ', label: 'CRITICAL THINKING & LOGIC', arabic: 'الفلسفة والمنطق' },
+      'psychology-sociology': { mark: 'Ψ', label: 'MIND & SOCIETY', arabic: 'علم النفس والاجتماع' },
+    };
+    const subject = subjects[theme];
+
+    return (
+      <svg viewBox="0 0 360 190" className={`course-art-svg${compact ? ' is-compact' : ''}`} aria-hidden="true">
+        <rect width="360" height="190" fill="#F6F2E9" />
+        <path d="M0 148C78 122 131 186 224 155s96-22 136-9v44H0z" fill="#E8E1D2" />
+        <circle cx="294" cy="50" r="44" fill="#F28A32" opacity=".16" />
+        <circle cx="66" cy="135" r="5" fill="#F28A32" />
+        <circle cx="84" cy="153" r="3" fill="#162A72" opacity=".45" />
+        <rect x="54" y="37" width="112" height="112" rx="26" fill="#162A72" />
+        <path d="M71 55h78v75H71z" fill="#FFFFFF" opacity=".1" />
+        {(theme === 'arabic' || theme === 'english') && (
+          <>
+            <path d="M83 69c13-7 25-7 37 0v48c-12-7-24-7-37 0zm37 0c12-7 24-7 37 0v48c-13-7-25-7-37 0z" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinejoin="round" />
+            <path d="M90 81h20m-20 9h20m17-9h22m-22 9h22" stroke="#F28A32" strokeWidth="3" strokeLinecap="round" />
+          </>
+        )}
+        {theme === 'mathematics' && (
+          <>
+            <path d="M88 118 106 75l18 43m-29-12h22m14-30 20 48m-19-48 18 48" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="145" cy="66" r="5" fill="#F28A32" />
+          </>
+        )}
+        {(theme === 'science' || theme === 'physics' || theme === 'chemistry' || theme === 'biology') && (
+          <>
+            <circle cx="110" cy="93" r="26" fill="none" stroke="#FFFFFF" strokeWidth="3" />
+            <ellipse cx="110" cy="93" rx="43" ry="15" fill="none" stroke="#F28A32" strokeWidth="3" transform="rotate(-35 110 93)" />
+            <circle cx="110" cy="93" r="7" fill="#F28A32" />
+            <circle cx="145" cy="72" r="5" fill="#FFFFFF" />
+          </>
+        )}
+        {(theme === 'history' || theme === 'geography') && (
+          <>
+            <circle cx="110" cy="92" r="34" fill="none" stroke="#FFFFFF" strokeWidth="3" />
+            <path d="M77 92h66M110 58c15 15 15 53 0 68m0-68c-15 15-15 53 0 68M86 72c14 8 34 8 48 0m-48 40c14-8 34-8 48 0" fill="none" stroke="#F28A32" strokeWidth="2.5" />
+          </>
+        )}
+        <text x="220" y="99" textAnchor="middle" fill="#162A72" fontSize={theme === 'english' ? 45 : 56} fontWeight="800" fontFamily="Georgia, serif">
+          {subject.mark}
+        </text>
+        <text x="220" y="128" textAnchor="middle" fill="#162A72" fontSize="9" fontWeight="800" letterSpacing="1.3" fontFamily="sans-serif">
+          {subject.label}
+        </text>
+        <rect x="191" y="145" width="58" height="4" rx="2" fill="#F28A32" />
+        <text x="180" y="177" textAnchor="middle" fill="#162A72" fontSize="11" fontWeight="700" fontFamily="sans-serif">
+          {subject.arabic}
+        </text>
+      </svg>
+    );
+  }
+
   switch (theme) {
     case 'python':
       return (
@@ -417,7 +499,7 @@ export interface CourseCardProps {
   actionLabel?: string;
 }
 
-const FALLBACK_ACCENTS = ['#7657FF', '#25D9C3', '#3B82F6', '#F59E0B', '#EC4899', '#10B981', '#06B6D4', '#8B5CF6'];
+const FALLBACK_ACCENTS = ['#162A72', '#F28A32', '#203F9A', '#D67224', '#596DAA', '#E6A064'];
 function getCourseAccent(key: string): string {
   let h = 0;
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
@@ -453,7 +535,10 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, to, progressPct,
   const title = lang === 'ar' ? course.titleAr || course.titleEn : course.titleEn || course.titleAr;
   const categoryName = getShortCategoryLabel(course, lang);
   const levelLabel = getLevelLabel(course.level, lang);
-  const instructorName = course.instructor?.profile?.displayName || (lang === 'ar' ? 'فريق كودلي' : 'CODLY Faculty');
+  const instructorName =
+    (lang === 'ar'
+      ? course.instructor?.profile?.displayNameAr || course.instructor?.profile?.displayName
+      : course.instructor?.profile?.displayName) || (lang === 'ar' ? 'فريق نَتعلّم' : 'Nat3lm Teachers');
   const effectivePrice = course.discountPrice ?? course.price ?? 0;
   const isFree = Boolean(course.isFree) || Number(effectivePrice) === 0;
   const accentColor = getCourseAccent(course.slug || course.id || title);
@@ -585,9 +670,9 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, to, progressPct,
           ) : (
             <span className="unified-course-price">
               {course.discountPrice && Number(course.price) > Number(course.discountPrice) && (
-                <del>${Number(course.price)}</del>
+                <del>{formatCoursePrice(Number(course.price), lang)}</del>
               )}
-              ${Number(effectivePrice)}
+              {formatCoursePrice(Number(effectivePrice), lang)}
             </span>
           )}
         </div>

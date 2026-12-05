@@ -10,12 +10,28 @@ import {
 
 export const publicRouter = Router();
 
+const SCHOOL_SUBJECT_SLUGS = [
+  'arabic',
+  'english',
+  'mathematics',
+  'science',
+  'social-studies',
+  'physics',
+  'chemistry',
+  'biology',
+  'history',
+  'geography',
+  'programming-ai',
+  'philosophy-logic',
+  'psychology-sociology',
+];
+
 publicRouter.get('/home', async (_req, res, next) => {
   try {
     const [publishedCoursesRaw, rawCategories, learningPaths, instructorsRaw, blogPosts, stats, promoBanner] =
       await Promise.all([
         prisma.course.findMany({
-          where: { status: 'PUBLISHED' },
+          where: { status: 'PUBLISHED', category: { slug: { in: SCHOOL_SUBJECT_SLUGS } } },
           orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
           include: {
             category: true,
@@ -26,9 +42,10 @@ publicRouter.get('/home', async (_req, res, next) => {
           },
         }),
         prisma.category.findMany({
+          where: { slug: { in: SCHOOL_SUBJECT_SLUGS } },
           include: {
             courses: {
-              where: { status: 'PUBLISHED' },
+              where: { status: 'PUBLISHED', category: { slug: { in: SCHOOL_SUBJECT_SLUGS } } },
               orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
               select: {
                 id: true,
@@ -51,16 +68,51 @@ publicRouter.get('/home', async (_req, res, next) => {
           },
         }),
         prisma.learningPath.findMany({
-          include: { courses: { include: { course: true }, orderBy: { position: 'asc' } } },
+          where: {
+            courses: {
+              some: {
+                course: {
+                  status: 'PUBLISHED',
+                  category: { slug: { in: SCHOOL_SUBJECT_SLUGS } },
+                },
+              },
+            },
+          },
+          include: {
+            courses: {
+              where: {
+                course: {
+                  status: 'PUBLISHED',
+                  category: { slug: { in: SCHOOL_SUBJECT_SLUGS } },
+                },
+              },
+              include: { course: true },
+              orderBy: { position: 'asc' },
+            },
+          },
         }),
         prisma.user.findMany({
-          where: { role: 'INSTRUCTOR', status: 'ACTIVE', approvalStatus: 'APPROVED' },
-          take: 8,
-          include: {
+          where: {
+            role: 'INSTRUCTOR',
+            status: 'ACTIVE',
+            approvalStatus: 'APPROVED',
+            coursesCreated: {
+              some: {
+                status: 'PUBLISHED',
+                category: { slug: { in: SCHOOL_SUBJECT_SLUGS } },
+              },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 24,
+          select: {
+            id: true,
+            email: true,
+            createdAt: true,
             profile: true,
             instructorProfile: true,
             coursesCreated: {
-              where: { status: 'PUBLISHED' },
+              where: { status: 'PUBLISHED', category: { slug: { in: SCHOOL_SUBJECT_SLUGS } } },
               include: {
                 reviews: { where: { isVisible: true }, select: { rating: true, isVisible: true } },
                 _count: { select: { enrollments: true } },
@@ -124,6 +176,7 @@ publicRouter.get('/courses', async (req, res, next) => {
       prisma.course.findMany({
         where: {
           status: 'PUBLISHED',
+          category: { slug: { in: SCHOOL_SUBJECT_SLUGS } },
           ...(typeof q === 'string' && q.trim()
             ? {
                 OR: [
@@ -146,7 +199,10 @@ publicRouter.get('/courses', async (req, res, next) => {
         },
         orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
       }),
-      prisma.category.findMany({ orderBy: { nameEn: 'asc' } }),
+      prisma.category.findMany({
+        where: { slug: { in: SCHOOL_SUBJECT_SLUGS } },
+        orderBy: { nameEn: 'asc' },
+      }),
     ]);
     res.json({ courses: courses.map((c) => enrichCourseWithStats(c)), categories });
   } catch (err) {
@@ -156,8 +212,12 @@ publicRouter.get('/courses', async (req, res, next) => {
 
 publicRouter.get('/courses/:slug', async (req, res, next) => {
   try {
-    const course = await prisma.course.findUnique({
-      where: { slug: req.params.slug },
+    const course = await prisma.course.findFirst({
+      where: {
+        slug: req.params.slug,
+        status: 'PUBLISHED',
+        category: { slug: { in: SCHOOL_SUBJECT_SLUGS } },
+      },
       include: {
         category: true,
         instructor: { include: { profile: true, instructorProfile: true } },
@@ -305,14 +365,33 @@ publicRouter.post('/ai-assistant', async (req, res, next) => {
     const language = req.body.language === 'ar' ? 'ar' : 'en';
     if (!message) return res.status(400).json({ error: 'Message is required' });
 
-    const [courses, categories, settings] = await Promise.all([
+    const [courses, categories, teachers] = await Promise.all([
       prisma.course.findMany({
-        where: { status: 'PUBLISHED' },
-        select: { slug: true, titleEn: true, titleAr: true, level: true, price: true, isFree: true },
+        where: { status: 'PUBLISHED', category: { slug: { in: SCHOOL_SUBJECT_SLUGS } } },
+        select: {
+          slug: true,
+          titleEn: true,
+          titleAr: true,
+          level: true,
+          price: true,
+          isFree: true,
+          category: { select: { nameEn: true, nameAr: true } },
+          instructor: { select: { profile: { select: { displayName: true } }, instructorProfile: { select: { headline: true, headlineAr: true } } } },
+        },
+        take: 15,
+      }),
+      prisma.category.findMany({
+        where: { slug: { in: SCHOOL_SUBJECT_SLUGS } },
+        select: { nameEn: true, nameAr: true },
+      }),
+      prisma.user.findMany({
+        where: { role: 'INSTRUCTOR', status: 'ACTIVE', approvalStatus: 'APPROVED' },
+        select: {
+          profile: { select: { displayName: true } },
+          instructorProfile: { select: { headline: true, headlineAr: true } },
+        },
         take: 8,
       }),
-      prisma.category.findMany({ select: { nameEn: true, nameAr: true } }),
-      prisma.platformSettings.findUnique({ where: { id: 'default' } }),
     ]);
 
     const q = message.toLowerCase();
@@ -320,44 +399,59 @@ publicRouter.post('/ai-assistant', async (req, res, next) => {
       (c) =>
         c.titleEn.toLowerCase().includes(q) ||
         c.titleAr.toLowerCase().includes(q) ||
+        c.category?.nameEn.toLowerCase().includes(q) ||
+        c.category?.nameAr.toLowerCase().includes(q) ||
         q.split(/\s+/).some((w) => w.length > 2 && (c.titleEn.toLowerCase().includes(w) || c.titleAr.toLowerCase().includes(w)))
     );
 
     let reply = '';
-    if (q.includes('cert') || q.includes('شهاد') || q.includes('qr')) {
+    if (q.includes('teacher') || q.includes('instructor') || q.includes('مدرس') || q.includes('معلم') || q.includes('أستاذ')) {
+      const teacherList = teachers
+        .map((t) => {
+          const name = t.profile?.displayName || (language === 'ar' ? 'معلم نتعلم' : 'nat3lm Teacher');
+          const headline = language === 'ar' ? t.instructorProfile?.headlineAr || t.instructorProfile?.headline : t.instructorProfile?.headline;
+          return `• ${name}${headline ? ` (${headline})` : ''}`;
+        })
+        .join('\n');
       reply =
         language === 'ar'
-          ? `تصدر ${settings?.academyNameAr || 'أكاديمية كودلي'} شهادات إلكترونية موثقة برمز QR ورقم تسلسلي تلقائياً عند إتمام ${settings?.certMinProgressPct ?? 100}% من الدورة، أو عند اجتياز الاختبار بنسبة ${settings?.certMinExamScorePct ?? 70}% فأكثر، أو تحقيق نسبة حضور ${settings?.certMinAttendancePct ?? 75}%. يمكنك التحقق من أي شهادة عبر صفحة /verify.`
-          : `${settings?.academyNameEn || 'CODLY Academy'} automatically issues QR-verified electronic certificates with serial numbers for Course Completion (${settings?.certMinProgressPct ?? 100}% progress), Exam Excellence (${settings?.certMinExamScorePct ?? 70}%+ score), and Live Attendance (${settings?.certMinAttendancePct ?? 75}%+). Verify any serial at /verify.`;
-    } else if (q.includes('pdpl') || q.includes('nelc') || q.includes('سعود') || q.includes('حماي') || q.includes('2fa') || q.includes('امان') || q.includes('أمان')) {
+          ? teachers.length > 0
+            ? `نخبة من المعلمين المعتمدين على منصة nat3lm:\n${teacherList}\nيمكنك تصفح أكاديمياتهم ودوراتهم من صفحة /academies أو /courses.`
+            : 'يمكنك تصفح قائمة المعلمين والأكاديميات المعتمدة من صفحة /academies واختيار الصف الدراسي المناسب.'
+          : teachers.length > 0
+            ? `Featured verified teachers on nat3lm:\n${teacherList}\nExplore their academies and courses at /academies or /courses.`
+            : 'Explore our verified teachers and academies at /academies or /courses.';
+    } else if (q.includes('subject') || q.includes('grade') || q.includes('curriculum') || q.includes('ماد') || q.includes('مواد') || q.includes('منهج') || q.includes('صف') || q.includes('إعدادي') || q.includes('ثانوي')) {
+      const cats = categories.map((c) => (language === 'ar' ? c.nameAr : c.nameEn)).join(language === 'ar' ? '، ' : ', ');
       reply =
         language === 'ar'
-          ? 'منصة كودلي تدعم متطلبات نظام حماية البيانات الشخصية السعودي (PDPL) وجاهزية المركز الوطني للتعليم الإلكتروني (NELC)، مع تشفير كلمات المرور، المصادقة الثنائية (2FA)، إدارة الأجهزة والجلسات النشطة، سجل العمليات الكامل، وحماية الفيديوهات من التحميل غير المصرح به.'
-          : 'CODLY complies with Saudi PDPL data protection standards and NELC readiness guidelines, featuring password & token encryption, 2FA (TOTP), active device/session revocation, full Audit Logs, PDPL data export, and video download protection.';
-    } else if (q.includes('price') || q.includes('plan') || q.includes('سعر') || q.includes('اشتراك') || q.includes('باقات')) {
+          ? `تغطي منصة nat3lm المنهج المصري للمرحلة الإعدادية (الأول، الثاني، الثالث الإعدادي) والمرحلة الثانوية (الأول، الثاني، الثالث الثانوي) في المواد: ${cats}.\nاختر صفك الدراسي من الصفحة الرئيسية أو تصفح شجرة المنهج في /stages.`
+          : `nat3lm covers the Egyptian curriculum for Preparatory (1st–3rd) and Secondary (1st–3rd) across: ${cats}.\nSelect your grade on the homepage or explore the curriculum tree at /stages.`;
+    } else if (q.includes('exam') || q.includes('quiz') || q.includes('plan') || q.includes('امتحان') || q.includes('اختبار') || q.includes('مذاكرة') || q.includes('أخطاء')) {
       reply =
         language === 'ar'
-          ? 'نوفر دورات مجانية ومدفوعة، بالإضافة إلى باقات اشتراك شهرية وسنوية للمتعلمين والأكاديميات. يمكنك استعراض الباقات في صفحة /pricing أو استخدام كوبونات الخصم عند الدفع.'
-          : 'We offer free and paid courses alongside flexible monthly/annual subscriptions for learners and academies. Check /pricing for plans or apply coupon codes at checkout.';
+          ? 'توفر منصة nat3lm اختبارات تقييمية ذكية مرتبطة بمفاهيم المنهج، مع مخطط مذاكرة شخصي ودفتر أخطاء للمراجعة المتكررة في صفحة /student/tools، وتقارير متابعة دقيقة لولي الأمر.'
+          : 'nat3lm provides concept-linked smart exams, a personalized Study Planner, and an Error Notebook with spaced repetition at /student/tools, plus Parent Insight progress reports.';
+    } else if (q.includes('price') || q.includes('pricing') || q.includes('سعر') || q.includes('اسعار') || q.includes('اشتراك') || q.includes('باقات')) {
+      reply =
+        language === 'ar'
+          ? 'نوفر حصصاً مجانية ودورات وباقات شهرية وسنوية مناسبة لطلاب الإعدادي والثانوي. يمكنك استعراض الباقات في صفحة /pricing أو استخدام كود الخصم عند الاشتراك.'
+          : 'We offer free previews, individual courses, and flexible monthly/term packages for Preparatory & Secondary students. Check /pricing for details.';
     } else if (matched.length > 0) {
       const list = matched
         .slice(0, 3)
-        .map((c) => `• ${language === 'ar' ? c.titleAr : c.titleEn} (${c.isFree ? (language === 'ar' ? 'مجاني' : 'Free') : `$${c.price}`}) — /courses/${c.slug}`)
+        .map((c) => `• ${language === 'ar' ? c.titleAr : c.titleEn} (${c.isFree ? (language === 'ar' ? 'مجاني' : 'Free') : `${c.price} EGP`})`)
         .join('\n');
       reply =
         language === 'ar'
-          ? `وجدت هذه الدورات المناسبة لطلبك في قاعدة بيانات كودلي:\n${list}`
-          : `I found these matching courses in CODLY:\n${list}`;
+          ? `وجدت هذه المقررات المناسبة في منصة nat3lm:\n${list}`
+          : `I found these matching courses on nat3lm:\n${list}`;
     } else {
-      const topCourses = courses
-        .slice(0, 3)
-        .map((c) => `• ${language === 'ar' ? c.titleAr : c.titleEn}`)
-        .join('\n');
-      const cats = categories.map((c) => (language === 'ar' ? c.nameAr : c.nameEn)).join('، ');
+      const cats = categories.map((c) => (language === 'ar' ? c.nameAr : c.nameEn)).join(language === 'ar' ? '، ' : ', ');
       reply =
         language === 'ar'
-          ? `أهلاً بك في مساعد كودلي الذكي! لدينا حالياً ${courses.length} دورات منشورة في تخصصات: ${cats}.\nأبرز الدورات:\n${topCourses}\nاسألني عن أي دورة، الشهادات، الاختبارات، أو خطة التعلم المناسبة لك!`
-          : `Welcome to the CODLY AI Learning Assistant! We currently have ${courses.length} published courses across ${cats}.\nFeatured courses:\n${topCourses}\nAsk me about any course, certificates, quizzes, pricing, or study recommendations!`;
+          ? `أهلاً بك في مساعد nat3lm الذكي! يمكنني مساعدتك في:\n• مواد ومناهج الإعدادي والثانوي (${cats})\n• المعلمين والأكاديميات المعتمدة\n• الامتحانات، خطط المذاكرة، والباقات.\nاكتب سؤالك أو اسم المادة والصف الدراسي!`
+          : `Welcome to the nat3lm AI Assistant! I can help you with:\n• Preparatory & Secondary subjects (${cats})\n• Teachers & Academies\n• Exams, Study Plans, and Pricing.\nAsk me about any subject, grade, or teacher!`;
     }
 
     res.json({

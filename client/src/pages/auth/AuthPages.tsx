@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  BookOpen,
+  Building2,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -11,6 +13,7 @@ import {
   Lock,
   Mail,
   Presentation,
+  School,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -18,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { getDashboardPathForRole, usePlatform } from '../../context/PlatformContext';
+import { Nat3lmLogo } from '../../components/common/Nat3lmLogo';
 
 function toErrorString(err: any, fallback: string): string {
   const raw = err?.response?.data?.error ?? err?.response?.data?.message ?? err?.message;
@@ -123,6 +127,19 @@ const AuthShowcasePanel: React.FC<{
   );
 };
 
+const AuthAnimatedBackground: React.FC = () => (
+  <div className="nat-auth-bg-layer" aria-hidden="true">
+    <div className="nat-auth-grid-overlay" />
+    <div className="nat-auth-orb nat-auth-orb-navy" />
+    <div className="nat-auth-orb nat-auth-orb-orange" />
+    <div className="nat-auth-orb nat-auth-orb-mid" />
+    <div className="nat-auth-float-shape is-1" />
+    <div className="nat-auth-float-shape is-2" />
+    <div className="nat-auth-float-shape is-3" />
+    <div className="nat-auth-float-shape is-4" />
+  </div>
+);
+
 export const LoginPage: React.FC = () => {
   const { login, t, showToast } = usePlatform();
   const navigate = useNavigate();
@@ -164,106 +181,139 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-shell">
-        <AuthShowcasePanel
-          titleEn="Welcome back to your CODLY learning workspace"
-          titleAr="أهلاً بعودتك إلى مساحة التعلم الخاصة بك في كودلي"
-          subtitleEn="Sign in with your email and password — CODLY automatically routes you to your Student, Instructor, or Admin portal."
-          subtitleAr="سجّل دخولك بالبريد الإلكتروني وكلمة المرور — وسيتم توجيهك تلقائياً إلى لوحة الطالب أو المدرب أو الإدارة."
-        />
+    <div
+      className="nat-auth-canvas"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '2.5rem 1.25rem',
+      }}
+    >
+      <AuthAnimatedBackground />
+      <div
+        className="card nat-auth-card"
+        style={{
+          maxWidth: '470px',
+          padding: '2.25rem 2rem',
+        }}
+      >
+        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'inline-flex', marginBottom: '0.75rem' }}>
+            <Nat3lmLogo />
+          </div>
+          <h1 style={{ margin: '0 0 0.4rem', fontSize: '1.7rem', fontWeight: 800, color: '#20243A' }}>
+            {t('Welcome Back to nat3lm', 'أهلاً بعودتك إلى nat3lm')}
+          </h1>
+          <p style={{ margin: 0, color: '#747B91', fontSize: '0.94rem' }}>
+            {t('Sign in to access your Student, Teacher, Parent, or Admin portal.', 'سجّل دخولك للوصول إلى لوحة الطالب أو المعلم أو ولي الأمر.')}
+          </p>
+        </div>
 
-        <div className="auth-form-panel">
-          <div className="auth-form-header">
-            <h1>{t('Sign in to CODLY', 'تسجيل الدخول إلى كودلي')}</h1>
-            <p>{t('Enter your email and password to continue.', 'أدخل بريدك الإلكتروني وكلمة المرور للمتابعة.')}</p>
+        {error && (
+          <div className="auth-error-banner" role="alert" style={{ marginBottom: '1rem' }}>
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="auth-form" style={{ display: 'grid', gap: '1rem' }}>
+          <div className="auth-field">
+            <label htmlFor="login-email" style={{ fontWeight: 700, color: '#20243A' }}>
+              {t('Email address', 'البريد الإلكتروني')}
+            </label>
+            <div className="auth-input-wrap">
+              <Mail size={16} className="auth-input-icon" aria-hidden="true" />
+              <input
+                id="login-email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="name@school.edu.eg"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
           </div>
 
-          {error && (
-            <div className="auth-error-banner" role="alert">
-              {error}
+          <div className="auth-field">
+            <div className="auth-label-row">
+              <label htmlFor="login-password" style={{ fontWeight: 700, color: '#20243A' }}>
+                {t('Password', 'كلمة المرور')}
+              </label>
+              <Link to="/forgot-password" className="auth-forgot-link" style={{ color: '#202B70', fontWeight: 600 }}>
+                {t('Forgot password?', 'نسيت كلمة المرور؟')}
+              </Link>
             </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="auth-form">
-            <div className="auth-field">
-              <label htmlFor="login-email">{t('Email address', 'البريد الإلكتروني')}</label>
-              <div className="auth-input-wrap">
-                <Mail size={16} className="auth-input-icon" aria-hidden="true" />
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  placeholder="name@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
+            <div className="auth-input-wrap">
+              <Lock size={16} className="auth-input-icon" aria-hidden="true" />
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                className="auth-eye-btn"
+                aria-label={showPassword ? t('Hide password', 'إخفاء كلمة المرور') : t('Show password', 'إظهار كلمة المرور')}
+                onClick={() => setShowPassword((prev) => !prev)}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
             </div>
+          </div>
 
+          {needsTwoFactor && (
             <div className="auth-field">
-              <div className="auth-label-row">
-                <label htmlFor="login-password">{t('Password', 'كلمة المرور')}</label>
-                <Link to="/forgot-password" className="auth-forgot-link">
-                  {t('Forgot password?', 'نسيت كلمة المرور؟')}
-                </Link>
-              </div>
+              <label htmlFor="login-2fa" style={{ fontWeight: 700, color: '#20243A' }}>
+                {t('2FA Verification Code (6 digits)', 'رمز التحقق الثنائي (6 أرقام)')}
+              </label>
               <div className="auth-input-wrap">
                 <Lock size={16} className="auth-input-icon" aria-hidden="true" />
                 <input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
+                  id="login-2fa"
+                  type="text"
                   required
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  maxLength={6}
+                  placeholder="123456"
+                  value={twoFactorCode}
+                  onChange={(e) => setTwoFactorCode(e.target.value)}
                 />
-                <button
-                  type="button"
-                  className="auth-eye-btn"
-                  aria-label={showPassword ? t('Hide password', 'إخفاء كلمة المرور') : t('Show password', 'إظهار كلمة المرور')}
-                  onClick={() => setShowPassword((prev) => !prev)}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
               </div>
             </div>
+          )}
 
-            {needsTwoFactor && (
-              <div className="auth-field">
-                <label htmlFor="login-2fa">{t('2FA Verification Code (6 digits)', 'رمز التحقق الثنائي (6 أرقام)')}</label>
-                <div className="auth-input-wrap">
-                  <Lock size={16} className="auth-input-icon" aria-hidden="true" />
-                  <input
-                    id="login-2fa"
-                    type="text"
-                    required
-                    maxLength={6}
-                    placeholder="123456"
-                    value={twoFactorCode}
-                    onChange={(e) => setTwoFactorCode(e.target.value)}
-                  />
-                </div>
-              </div>
+          <button
+            type="submit"
+            className="btn btn-primary auth-submit-btn"
+            disabled={submitting}
+            style={{
+              marginTop: '0.35rem',
+              height: '48px',
+              borderRadius: '14px',
+              fontSize: '1rem',
+              fontWeight: 700,
+              borderBottom: '3px solid #F7931E',
+            }}
+          >
+            {submitting ? (
+              t('Signing in...', 'جاري التحقق...')
+            ) : (
+              <>
+                {t('Log In', 'تسجيل الدخول')} <ArrowRight size={16} />
+              </>
             )}
+          </button>
+        </form>
 
-            <button type="submit" className="btn btn-primary auth-submit-btn" disabled={submitting}>
-              {submitting ? (
-                t('Signing in...', 'جاري التحقق...')
-              ) : (
-                <>
-                  {t('Log In', 'تسجيل الدخول')} <ArrowRight size={16} />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="auth-bottom-link">
-            <span>{t("Don't have an account yet?", 'ليس لديك حساب بعد؟')}</span>{' '}
-            <Link to="/register">{t('Create free account', 'أنشئ حساباً مجانياً')}</Link>
-          </div>
+        <div className="auth-bottom-link" style={{ marginTop: '1.25rem', textAlign: 'center', color: '#747B91' }}>
+          <span>{t("Don't have an account yet?", 'ليس لديك حساب بعد؟')}</span>{' '}
+          <Link to="/register" style={{ color: '#202B70', fontWeight: 700 }}>
+            {t('Create free account', 'أنشئ حساباً جديداً')}
+          </Link>
         </div>
       </div>
     </div>
@@ -277,11 +327,13 @@ export const RegisterPage: React.FC = () => {
   const redirectTarget = searchParams.get('redirect');
 
   const [form, setForm] = useState({
-    firstName: '',
-    lastName: '',
+    fullName: '',
     email: '',
     password: '',
     role: 'STUDENT' as 'STUDENT' | 'INSTRUCTOR',
+    stage: 'SECONDARY' as 'PREPARATORY' | 'SECONDARY',
+    schoolName: '',
+    subjectName: '',
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -290,9 +342,27 @@ export const RegisterPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    const parts = form.fullName.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0 || form.fullName.trim().length < 2) {
+      setError(t('Please enter your full name.', 'يرجى إدخال الاسم الكامل.'));
+      return;
+    }
+    const firstName = parts[0];
+    const lastName = parts.length > 1 ? parts.slice(1).join(' ') : parts[0];
+
     setSubmitting(true);
     try {
-      const result = await register(form);
+      const result = await register({
+        firstName,
+        lastName,
+        email: form.email.trim(),
+        password: form.password,
+        role: form.role,
+        ...(form.role === 'STUDENT'
+          ? { stage: form.stage, schoolName: form.schoolName.trim() }
+          : { subjectName: form.subjectName.trim(), schoolName: form.schoolName.trim() }),
+      });
       if (result.pendingApproval) {
         showToast(
           t(
@@ -303,7 +373,7 @@ export const RegisterPage: React.FC = () => {
         navigate('/login');
         return;
       }
-      showToast(t('Welcome to CODLY! Account created.', 'أهلاً بك في كودلي! تم إنشاء حسابك بنجاح.'));
+      showToast(t('Welcome to nat3lm! Account created.', 'أهلاً بك في نتعلم! تم إنشاء حسابك بنجاح.'));
       navigate(redirectTarget && redirectTarget.startsWith('/') ? redirectTarget : getDashboardPathForRole(result.user.role));
     } catch (err: any) {
       setError(toErrorString(err, t('Registration failed. Please check your details.', 'فشل إنشاء الحساب. يرجى مراجعة البيانات.')));
@@ -313,153 +383,269 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-shell">
-        <AuthShowcasePanel
-          titleEn="Start learning and building real tech skills today"
-          titleAr="ابدأ التعلم وبناء مهاراتك التقنية الحقيقية اليوم"
-          subtitleEn="Join as a Student to explore hands-on courses and career paths, or as an Instructor to share your expertise with learners."
-          subtitleAr="سجّل كطالب لاستكشاف الدورات العملية والمسارات المهنية، أو كمدرب لمشاركة خبرتك مع آلاف المتعلمين."
-        />
+    <div
+      className="nat-auth-canvas"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '2.5rem 1.25rem',
+      }}
+    >
+      <AuthAnimatedBackground />
+      <div
+        className="card nat-auth-card"
+        style={{
+          maxWidth: '520px',
+          padding: '2.25rem 2rem',
+        }}
+      >
+        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+          <h1 style={{ margin: '0 0 0.45rem', fontSize: '1.75rem', fontWeight: 800, color: '#20243A' }}>
+            {t('Create New Account', 'إنشاء حساب جديد')}
+          </h1>
+          <p style={{ margin: 0, color: '#747B91', fontSize: '0.95rem' }}>
+            {t(
+              'Join thousands of preparatory & secondary students and teachers on nat3lm',
+              'انضم لآلاف طلاب الإعدادي والثانوي والمدرسين على منصة nat3lm'
+            )}
+          </p>
+        </div>
 
-        <div className="auth-form-panel">
-          <div className="auth-form-header">
-            <h1>{t('Create your CODLY account', 'أنشئ حسابك في كودلي')}</h1>
-            <p>{t('Choose whether you are joining to learn or to teach.', 'اختر ما إذا كنت تنضم للتعلم أم للتدريس.')}</p>
+        {/* Role Segmented Toggle */}
+        <div
+          role="radiogroup"
+          aria-label={t('Account type', 'نوع الحساب')}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '0.4rem',
+            padding: '0.35rem',
+            borderRadius: '14px',
+            background: '#F7F8FC',
+            border: '1px solid #E5E8F0',
+            marginBottom: '1.5rem',
+          }}
+        >
+          {(
+            [
+              {
+                role: 'STUDENT',
+                labelEn: 'Student (Prep / Sec)',
+                labelAr: 'طالب (إعدادي / ثانوي)',
+              },
+              {
+                role: 'INSTRUCTOR',
+                labelEn: 'Apply as Teacher',
+                labelAr: 'تقديم كمدرس',
+              },
+            ] as const
+          ).map((item) => {
+            const isActive = form.role === item.role;
+            return (
+              <button
+                key={item.role}
+                type="button"
+                role="radio"
+                aria-checked={isActive}
+                onClick={() => setForm({ ...form, role: item.role })}
+                style={{
+                  border: 'none',
+                  borderRadius: '11px',
+                  padding: '0.7rem 0.75rem',
+                  fontWeight: 700,
+                  fontSize: '0.9rem',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                  background: isActive ? 'linear-gradient(135deg, #202B70 0%, #172554 100%)' : 'transparent',
+                  color: isActive ? '#FFFFFF' : '#20243A',
+                  boxShadow: isActive ? '0 8px 18px rgba(32, 43, 112, 0.22)' : 'none',
+                }}
+              >
+                {lang === 'ar' ? item.labelAr : item.labelEn}
+              </button>
+            );
+          })}
+        </div>
+
+        {error && (
+          <div className="auth-error-banner" role="alert" style={{ marginBottom: '1rem' }}>
+            {error}
           </div>
+        )}
 
-          <div className="auth-role-section">
-            <span className="auth-role-caption">{t('Account type', 'نوع الحساب')}</span>
-            <div className="auth-role-grid is-two" role="radiogroup" aria-label={t('Choose account type', 'اختر نوع الحساب')}>
-              {(
-                [
-                  {
-                    role: 'STUDENT',
-                    labelEn: 'Student',
-                    labelAr: 'طالب',
-                    descEn: 'Explore courses, labs & certificates',
-                    descAr: 'استكشف الدورات والمختبرات والشهادات',
-                    icon: <GraduationCap size={18} />,
-                  },
-                  {
-                    role: 'INSTRUCTOR',
-                    labelEn: 'Instructor',
-                    labelAr: 'مدرب',
-                    descEn: 'Publish courses & host live classes',
-                    descAr: 'انشر الدورات وقدّم حصصاً مباشرة',
-                    icon: <Presentation size={18} />,
-                  },
-                ] as const
-              ).map((item) => {
-                const isActive = form.role === item.role;
-                return (
-                  <button
-                    key={item.role}
-                    type="button"
-                    role="radio"
-                    aria-checked={isActive}
-                    className={`auth-role-card${isActive ? ' is-active' : ''}`}
-                    onClick={() => setForm({ ...form, role: item.role })}
-                  >
-                    <span className="auth-role-icon">{item.icon}</span>
-                    <strong>{lang === 'ar' ? item.labelAr : item.labelEn}</strong>
-                    <span>{lang === 'ar' ? item.descAr : item.descEn}</span>
-                  </button>
-                );
-              })}
+        <form onSubmit={handleSubmit} className="auth-form" style={{ display: 'grid', gap: '1rem' }}>
+          {/* Full Name */}
+          <div className="auth-field">
+            <label htmlFor="reg-fullname" style={{ fontWeight: 700, color: '#20243A' }}>
+              {t('Full Name', 'الاسم الكامل')}
+            </label>
+            <div className="auth-input-wrap">
+              <User size={16} className="auth-input-icon" aria-hidden="true" />
+              <input
+                id="reg-fullname"
+                required
+                placeholder={t('Ahmed Mohamed', 'أحمد محمد')}
+                value={form.fullName}
+                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              />
             </div>
           </div>
 
-          {error && (
-            <div className="auth-error-banner" role="alert">
-              {error}
+          {/* Email */}
+          <div className="auth-field">
+            <label htmlFor="reg-email" style={{ fontWeight: 700, color: '#20243A' }}>
+              {t('Email Address', 'البريد الإلكتروني')}
+            </label>
+            <div className="auth-input-wrap">
+              <Mail size={16} className="auth-input-icon" aria-hidden="true" />
+              <input
+                id="reg-email"
+                type="email"
+                required
+                placeholder="name@school.edu.eg"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </div>
+          </div>
+
+          {/* Password */}
+          <div className="auth-field">
+            <label htmlFor="reg-password" style={{ fontWeight: 700, color: '#20243A' }}>
+              {t('Password', 'كلمة المرور')}
+            </label>
+            <div className="auth-input-wrap">
+              <Lock size={16} className="auth-input-icon" aria-hidden="true" />
+              <input
+                id="reg-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                placeholder={t('At least 8 chars with uppercase & number', '8 أحرف على الأقل مع حرف كبير ورقم')}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+              />
+              <button
+                type="button"
+                className="auth-eye-btn"
+                aria-label={showPassword ? t('Hide password', 'إخفاء كلمة المرور') : t('Show password', 'إظهار كلمة المرور')}
+                onClick={() => setShowPassword((prev) => !prev)}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+
+          {/* Role-Specific Fields */}
+          {form.role === 'STUDENT' ? (
+            <div className="auth-name-row">
+              <div className="auth-field">
+                <label htmlFor="reg-stage" style={{ fontWeight: 700, color: '#20243A' }}>
+                  {t('Educational Stage', 'المرحلة الدراسية')}
+                </label>
+                <div className="auth-input-wrap">
+                  <GraduationCap size={16} className="auth-input-icon" aria-hidden="true" />
+                  <select
+                    id="reg-stage"
+                    value={form.stage}
+                    onChange={(e) => setForm({ ...form, stage: e.target.value as 'PREPARATORY' | 'SECONDARY' })}
+                    style={{
+                      width: '100%',
+                      border: 'none',
+                      background: 'transparent',
+                      paddingInlineStart: '2.25rem',
+                      paddingInlineEnd: '0.75rem',
+                      height: '44px',
+                      color: '#20243A',
+                      fontSize: '0.92rem',
+                      outline: 'none',
+                    }}
+                  >
+                    <option value="PREPARATORY">{t('Preparatory', 'إعدادي')}</option>
+                    <option value="SECONDARY">{t('Secondary', 'ثانوي')}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="auth-field">
+                <label htmlFor="reg-student-school" style={{ fontWeight: 700, color: '#20243A' }}>
+                  {t('School Name', 'اسم المدرسة')}
+                </label>
+                <div className="auth-input-wrap">
+                  <School size={16} className="auth-input-icon" aria-hidden="true" />
+                  <input
+                    id="reg-student-school"
+                    required
+                    placeholder={t('e.g. Al-Orman School', 'مثال: مدرسة الأورمان')}
+                    value={form.schoolName}
+                    onChange={(e) => setForm({ ...form, schoolName: e.target.value })}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="auth-name-row">
+              <div className="auth-field">
+                <label htmlFor="reg-subject" style={{ fontWeight: 700, color: '#20243A' }}>
+                  {t('Subject Taught', 'المادة التي تدرسها')}
+                </label>
+                <div className="auth-input-wrap">
+                  <BookOpen size={16} className="auth-input-icon" aria-hidden="true" />
+                  <input
+                    id="reg-subject"
+                    required
+                    placeholder={t('e.g. Mathematics / Physics', 'مثال: الرياضيات / الفيزياء')}
+                    value={form.subjectName}
+                    onChange={(e) => setForm({ ...form, subjectName: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="auth-field">
+                <label htmlFor="reg-teacher-school" style={{ fontWeight: 700, color: '#20243A' }}>
+                  {t('School Name', 'اسم المدرسة التي تعمل بها')}
+                </label>
+                <div className="auth-input-wrap">
+                  <Building2 size={16} className="auth-input-icon" aria-hidden="true" />
+                  <input
+                    id="reg-teacher-school"
+                    required
+                    placeholder={t('e.g. Nile Official School', 'مثال: مدرسة النيل الرسمية')}
+                    value={form.schoolName}
+                    onChange={(e) => setForm({ ...form, schoolName: e.target.value })}
+                  />
+                </div>
+              </div>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="auth-form">
-            <div className="auth-name-row">
-              <div className="auth-field">
-                <label htmlFor="reg-first">{t('First Name', 'الاسم الأول')}</label>
-                <div className="auth-input-wrap">
-                  <User size={16} className="auth-input-icon" aria-hidden="true" />
-                  <input
-                    id="reg-first"
-                    required
-                    placeholder={t('First name', 'الاسم الأول')}
-                    value={form.firstName}
-                    onChange={(e) => setForm({ ...form, firstName: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="auth-field">
-                <label htmlFor="reg-last">{t('Last Name', 'اسم العائلة')}</label>
-                <div className="auth-input-wrap">
-                  <User size={16} className="auth-input-icon" aria-hidden="true" />
-                  <input
-                    id="reg-last"
-                    required
-                    placeholder={t('Last name', 'اسم العائلة')}
-                    value={form.lastName}
-                    onChange={(e) => setForm({ ...form, lastName: e.target.value })}
-                  />
-                </div>
-              </div>
-            </div>
+          <button
+            type="submit"
+            className="btn btn-primary auth-submit-btn"
+            disabled={submitting}
+            style={{
+              marginTop: '0.35rem',
+              height: '48px',
+              borderRadius: '14px',
+              fontSize: '1rem',
+              fontWeight: 700,
+              borderBottom: '3px solid #F7931E',
+            }}
+          >
+            {submitting
+              ? t('Creating account...', 'جاري إنشاء الحساب...')
+              : form.role === 'INSTRUCTOR'
+              ? t('Submit Teacher Application', 'إرسال طلب المدرس')
+              : t('Create Account', 'إنشاء الحساب')}
+          </button>
+        </form>
 
-            <div className="auth-field">
-              <label htmlFor="reg-email">{t('Email address', 'البريد الإلكتروني')}</label>
-              <div className="auth-input-wrap">
-                <Mail size={16} className="auth-input-icon" aria-hidden="true" />
-                <input
-                  id="reg-email"
-                  type="email"
-                  required
-                  placeholder="name@example.com"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="auth-field">
-              <label htmlFor="reg-password">{t('Password', 'كلمة المرور')}</label>
-              <div className="auth-input-wrap">
-                <Lock size={16} className="auth-input-icon" aria-hidden="true" />
-                <input
-                  id="reg-password"
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={8}
-                  placeholder={t('At least 8 characters', '8 أحرف على الأقل')}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                />
-                <button
-                  type="button"
-                  className="auth-eye-btn"
-                  aria-label={showPassword ? t('Hide password', 'إخفاء كلمة المرور') : t('Show password', 'إظهار كلمة المرور')}
-                  onClick={() => setShowPassword((prev) => !prev)}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <button type="submit" className="btn btn-primary auth-submit-btn" disabled={submitting}>
-              {submitting ? (
-                t('Creating account...', 'جاري إنشاء الحساب...')
-              ) : (
-                <>
-                  {t('Create Account', 'إنشاء الحساب')} <ArrowRight size={16} />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="auth-bottom-link">
-            <span>{t('Already have an account?', 'لديك حساب بالفعل؟')}</span>{' '}
-            <Link to="/login">{t('Sign in', 'تسجيل الدخول')}</Link>
-          </div>
+        <div className="auth-bottom-link" style={{ marginTop: '1.25rem', textAlign: 'center', color: '#747B91' }}>
+          <span>{t('Already have an account?', 'لديك حساب بالفعل؟')}</span>{' '}
+          <Link to="/login" style={{ color: '#202B70', fontWeight: 700 }}>
+            {t('Sign in', 'سجّل الدخول')}
+          </Link>
         </div>
       </div>
     </div>

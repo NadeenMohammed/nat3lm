@@ -16,6 +16,7 @@ import {
   Heart,
   Infinity as InfinityIcon,
   Layers,
+  Lock,
   Play,
   PlayCircle,
   Share2,
@@ -31,9 +32,17 @@ import { api } from '../../lib/api';
 import { usePlatform } from '../../context/PlatformContext';
 import { fallbackCategories, fallbackCourses } from '../../data/catalogFallback';
 import {
+  buildCurriculumSections,
+  ensureTermStructuredSections,
+  extractTermFromTitle,
+  getActiveSchoolTerm,
+  stripTermPrefix,
+} from '../../data/curriculumStructure';
+import {
   CourseCard,
   CourseThumbnailArt,
   formatEnrolledCount,
+  formatCoursePrice,
   getBadgeLabel,
   getCourseMetadata,
   getLevelLabel,
@@ -67,7 +76,7 @@ interface CourseDetailExtra {
     id: string;
     titleEn: string;
     titleAr: string;
-    lessons: Array<{ id: string; titleEn: string; titleAr: string; type: string; durationMin?: number }>;
+    lessons: Array<{ id: string; titleEn: string; titleAr: string; type: string; durationMin?: number; durationSeconds?: number }>;
   }>;
 }
 
@@ -603,38 +612,41 @@ const instructorBios: Record<string, { roleEn: string; roleAr: string; bioEn: st
   },
 };
 
-const sampleReviews = [
-  {
-    id: 'rev-1',
-    name: 'Heba Mansour',
-    initials: 'HM',
-    rating: 5,
-    dateEn: '2 weeks ago',
-    dateAr: 'منذ أسبوعين',
-    commentEn: 'Hands-down the clearest explanation and best hands-on exercises I have taken. Building the capstone project gave me real confidence for interviews.',
-    commentAr: 'أوضح شرح وأفضل تمارين تطبيقية جربتها. بناء المشروع النهائي أعطاني ثقة حقيقية في المقابلات التقنية.',
-  },
-  {
-    id: 'rev-2',
-    name: 'Kareem Tarek',
-    initials: 'KT',
-    rating: 5,
-    dateEn: '1 month ago',
-    dateAr: 'منذ شهر',
-    commentEn: 'Being able to switch between Arabic and English explanations while practicing directly in the coding sandbox makes learning effortless.',
-    commentAr: 'إمكانية التبديل بين العربية والإنجليزية مع التطبيق المباشر في مختبر البرمجة جعلت التعلم سهلاً وممتعاً جداً.',
-  },
-  {
-    id: 'rev-3',
-    name: 'Nourhan Adel',
-    initials: 'NA',
-    rating: 4,
-    dateEn: '1 month ago',
-    dateAr: 'منذ شهر',
-    commentEn: 'Well-structured curriculum with practical milestones. The instructor feedback on assignments was detailed and super encouraging.',
-    commentAr: 'منهج منظم جداً ومقسم لمراحل عملية واضحة، وملاحظات المدرب على الواجبات كانت دقيقة ومشجعة للغاية.',
-  },
-];
+function createCurriculumCourseContent(course: (typeof fallbackCourses)[number]): CourseDetailExtra {
+  const category = course.category;
+  const gradeEn = course.subtitleEn.split(' • ')[0];
+  const gradeAr = course.subtitleAr.split(' • ')[0];
+  const sections = buildCurriculumSections({
+    courseId: course.id,
+    subjectSlug: category.slug,
+    categoryNameEn: category.nameEn,
+    categoryNameAr: category.nameAr,
+    topicsEn: category.topicsEn,
+    topicsAr: category.topicsAr,
+  });
+
+  return {
+    descriptionEn: `A structured ${category.nameEn} course for ${gradeEn}, organized around the Egyptian school curriculum. Learn each topic through clear explanations, guided practice, and term-focused revision.`,
+    descriptionAr: `مقرر منظم في ${category.nameAr} للصف ${gradeAr}، وفق المناهج الدراسية المصرية. ادرس كل موضوع بشرح واضح وتدريب موجه ومراجعة مركزة للترم.`,
+    outcomesEn: [
+      `Understand the core ${category.nameEn} concepts for ${gradeEn}.`,
+      'Apply what you learn to curriculum-aligned exercises.',
+      'Review your answers and prepare for term assessments.',
+    ],
+    outcomesAr: [
+      `فهم المفاهيم الأساسية في ${category.nameAr} للصف ${gradeAr}.`,
+      'تطبيق ما تعلمته من خلال تدريبات مرتبطة بالمنهج.',
+      'مراجعة الإجابات والاستعداد لتقييمات الترم.',
+    ],
+    prerequisitesEn: ['No prior subject knowledge beyond the previous grade is required.'],
+    prerequisitesAr: ['لا يُشترط سوى معرفة أساسيات المادة من الصف السابق.'],
+    audienceEn: [`Students in ${gradeEn} following the Egyptian school curriculum.`],
+    audienceAr: [`طلاب الصف ${gradeAr} وفق المناهج الدراسية المصرية.`],
+    previewCode: '',
+    previewOutput: '',
+    sections,
+  };
+}
 
 export const CourseDetailsPage: React.FC = () => {
   const { slug } = useParams();
@@ -645,11 +657,12 @@ export const CourseDetailsPage: React.FC = () => {
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [selectedTerm, setSelectedTerm] = useState<'all' | 1 | 2>('all');
   const [wishlisted, setWishlisted] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewLesson, setPreviewLesson] = useState<Record<string, any> | null>(null);
-  const [previewRan, setPreviewRan] = useState(false);
   const [activeAnchor, setActiveAnchor] = useState<'overview' | 'curriculum' | 'instructor' | 'reviews'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'reviews' | 'author' | 'faq'>('overview');
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
 
@@ -660,7 +673,9 @@ export const CourseDetailsPage: React.FC = () => {
   });
 
   const fallbackCourse = fallbackCourses.find((c) => c.slug === slug);
-  const fallbackContent = fallbackCourse ? fallbackCourseContent[fallbackCourse.id] : undefined;
+  const fallbackContent = fallbackCourse
+    ? fallbackCourseContent[fallbackCourse.id] ?? createCurriculumCourseContent(fallbackCourse)
+    : undefined;
 
   const course = data?.course
     ? {
@@ -670,11 +685,7 @@ export const CourseDetailsPage: React.FC = () => {
         descriptionAr: data.course.descriptionAr || fallbackContent?.descriptionAr,
         objectivesEn: data.course.objectivesEn?.length ? data.course.objectivesEn : fallbackContent?.outcomesEn,
         objectivesAr: data.course.objectivesAr?.length ? data.course.objectivesAr : fallbackContent?.outcomesAr,
-        sections: fallbackContent
-          ? (data.course.sections?.length ?? 0) >= fallbackContent.sections.length
-            ? data.course.sections
-            : fallbackContent.sections
-          : data.course.sections,
+        sections: ensureTermStructuredSections(data.course),
       }
     : fallbackCourse && fallbackContent
     ? { ...fallbackCourse, ...fallbackContent }
@@ -724,7 +735,6 @@ export const CourseDetailsPage: React.FC = () => {
     setAppliedCoupon(null);
     setCouponCode('');
     setPreviewOpen(false);
-    setPreviewRan(false);
   }, [slug]);
 
   useEffect(() => {
@@ -826,9 +836,11 @@ export const CourseDetailsPage: React.FC = () => {
     !isFree && originalPrice > finalPrice ? Math.round(((originalPrice - finalPrice) / originalPrice) * 100) : 0;
 
   const instructorName =
-    course.instructor?.profile?.displayName ||
+    (lang === 'ar'
+      ? course.instructor?.profile?.displayNameAr || course.instructor?.profile?.displayName
+      : course.instructor?.profile?.displayName) ||
     `${course.instructor?.profile?.firstName || ''} ${course.instructor?.profile?.lastName || ''}`.trim() ||
-    'CODLY Instructor';
+    (lang === 'ar' ? 'مدرس نَتعلّم' : 'Nat3lm Teacher');
   const instructorInitials = instructorName
     .split(' ')
     .filter(Boolean)
@@ -837,15 +849,15 @@ export const CourseDetailsPage: React.FC = () => {
     .join('')
     .toUpperCase();
   const instructorInfo = instructorBios[instructorName] ?? {
-    roleEn: course.instructor?.instructorProfile?.headline || 'Senior CODLY Instructor & Practitioner',
-    roleAr: course.instructor?.instructorProfile?.headline || 'مدرب وخبير تقني في كودلي',
+    roleEn: course.instructor?.instructorProfile?.headline || 'Egyptian Curriculum Teacher',
+    roleAr: course.instructor?.instructorProfile?.headlineAr || 'مدرس للمناهج المصرية',
     bioEn:
       course.instructor?.profile?.bio ||
-      'Experienced software practitioner dedicated to practical, project-based engineering education.',
+      'A dedicated teacher helping students understand the Egyptian curriculum through clear explanations and practice.',
     bioAr:
       course.instructor?.profile?.bio ||
-      'خبير تقني متخصص في التعليم الهندسي العملي القائم على المشاريع الحقيقية.',
-    gradient: 'linear-gradient(135deg, #4F46E5, #25D9C3)',
+      'مدرس يساعد الطلاب على فهم المناهج المصرية من خلال الشرح الواضح والتدريب العملي.',
+    gradient: 'linear-gradient(135deg, #162A72, #F28A32)',
   };
 
   const allExpanded = sections.length > 0 && sections.every((sec) => expandedSections[sec.id]);
@@ -911,659 +923,472 @@ export const CourseDetailsPage: React.FC = () => {
     return <PlayCircle size={15} />;
   };
 
+  const firstVideoLesson =
+    sections.flatMap((s: any) => s.lessons || []).find((l: any) => l.videoUrl) ||
+    sections[0]?.lessons?.[0] ||
+    null;
+
   return (
-    <div className="cd-page">
-      {/* 1. Deep Navy Course Hero Banner */}
-      <section className="cd-hero">
-        <div className="courses-container cd-hero-grid">
-          <div className="cd-hero-content">
-            <nav className="cd-breadcrumbs" aria-label={t('Breadcrumb', 'مسار التصفح')}>
-              <Link to="/">{t('Home', 'الرئيسية')}</Link>
-              <ChevronRight size={14} aria-hidden="true" />
-              <Link to="/courses">{t('Courses', 'الدورات')}</Link>
-              {course.category && (
+    <div className="nat-course-shell">
+      <div className="container">
+        <div className="nat-course-grid-3">
+          {/* 1. Start Column: Course Content Accordion */}
+          <aside className="nat-panel nat-content-rail nat-course-sidebar-left" aria-label={t('Course content', 'محتوى الدورة')}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <h3 className="nat-content-rail-title" style={{ margin: 0 }}>{t('Course content', 'محتوى الدورة')}</h3>
+              <span style={{ fontSize: '0.75rem', color: 'var(--muted)', fontWeight: 600 }}>
+                {sections.length} {t('Chapters', 'أبواب')} · {sections.reduce((acc, s) => acc + (s.lessons?.length || 0), 0)} {t('Lessons', 'دروس')}
+              </span>
+            </div>
+
+            {sections.some((sec) => extractTermFromTitle(sec.titleEn, sec.titleAr) !== null) && (() => {
+              const schoolTerm = getActiveSchoolTerm();
+              return (
                 <>
-                  <ChevronRight size={14} aria-hidden="true" />
-                  <Link to={`/courses?category=${course.category.slug}`}>
-                    {lang === 'ar' ? course.category.nameAr : course.category.nameEn}
-                  </Link>
-                </>
-              )}
-            </nav>
-
-            <div className="cd-hero-badges">
-              {badgeInfo && <span className={`cd-hero-badge ${badgeInfo.variant}`}>{badgeInfo.text}</span>}
-              <span className="cd-hero-pill">{lang === 'ar' ? course.category?.nameAr : course.category?.nameEn}</span>
-              <span className="cd-hero-pill is-mint">{getLevelLabel(course.level, lang)}</span>
-            </div>
-
-            <h1>{title}</h1>
-            <p className="cd-hero-subtitle">{subtitle || description}</p>
-
-            <div className="cd-hero-stats">
-              <span className="cd-hero-rating">
-                {meta.reviewCount > 0 && meta.rating !== null ? (
-                  <>
-                    <Star size={15} fill="#F59E0B" color="#F59E0B" />
-                    <strong>{meta.rating.toFixed(1)}</strong>
-                    <em>({meta.reviewCount} {t('reviews', 'تقييم')})</em>
-                  </>
-                ) : (
-                  <span className="badge badge-mint">{t('New', 'جديد')}</span>
-                )}
-              </span>
-              <span>
-                <Users size={15} /> {formatEnrolledCount(meta.enrolledCount, lang)} {t('students enrolled', 'طالب مسجل')}
-              </span>
-              <span>
-                <Clock size={15} /> {meta.durationMinutes > 0 ? `${Math.floor(meta.durationMinutes / 60)}h ${meta.durationMinutes % 60}m` : '0m'}
-              </span>
-              <span>
-                <Globe size={15} /> {t('English & Arabic', 'العربية والإنجليزية')}
-              </span>
-            </div>
-
-            <div className="cd-hero-instructor">
-              <span className="cd-mini-avatar" style={{ background: instructorInfo.gradient }}>
-                {instructorInitials}
-              </span>
-              <div>
-                <div className="cd-hero-inst-name">
-                  {t('Instructor:', 'المدرب:')} <strong>{instructorName}</strong>
-                </div>
-                <div className="cd-hero-inst-meta">
-                  <span><ShieldCheck size={13} /> {t('Verified CODLY Mentor', 'مدرب معتمد لدى كودلي')}</span>
-                  <span>•</span>
-                  <span>{t('Updated 2026', 'محدّث 2026')}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="cd-hero-spacer" aria-hidden="true" />
-        </div>
-      </section>
-
-      {/* 2. Main 2-Column Content + Overlapping Sticky Enrollment Sidebar */}
-      <section className="courses-container cd-main-grid">
-        <div className="cd-left-col">
-          {/* Quick Section Navigation Tabs */}
-          <div className="cd-anchor-tabs" role="tablist">
-            {(
-              [
-                { id: 'overview', labelEn: 'Overview', labelAr: 'نظرة عامة' },
-                { id: 'curriculum', labelEn: `Curriculum (${totalLessons})`, labelAr: `المنهج (${totalLessons})` },
-                { id: 'instructor', labelEn: 'Instructor', labelAr: 'المدرب' },
-                { id: 'reviews', labelEn: `Reviews (${meta.reviewCount})`, labelAr: `التقييمات (${meta.reviewCount})` },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={activeAnchor === item.id}
-                className={activeAnchor === item.id ? 'is-active' : ''}
-                onClick={() => scrollToSection(item.id)}
-              >
-                {lang === 'ar' ? item.labelAr : item.labelEn}
-              </button>
-            ))}
-          </div>
-
-          {/* Overview & Learning Outcomes */}
-          <div id="cd-overview" className="cd-section-anchor">
-            {outcomes.length > 0 && (
-              <div className="cd-card cd-learn-box">
-                <div className="cd-card-header">
-                  <h2>{t("What you'll learn", 'ماذا ستتعلم في هذه الدورة')}</h2>
-                </div>
-                <div className="cd-outcomes-grid">
-                  {outcomes.map((outcome) => (
-                    <div key={outcome} className="cd-outcome-item">
-                      <CheckCircle2 size={17} className="cd-outcome-icon" />
-                      <span>{outcome}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Skills & Topics You Will Gain */}
-            {fallbackCategory && (
-              <div className="cd-card">
-                <h3 className="cd-subheading">{t('Skills & Tools Covered', 'المهارات والأدوات المغطاة')}</h3>
-                <div className="cd-skills-list">
-                  {(lang === 'ar' ? fallbackCategory.topicsAr : fallbackCategory.topicsEn).map((topic) => (
-                    <span key={topic} className="cd-skill-chip">
-                      <Sparkles size={13} /> {topic}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
+                      padding: '0.45rem 0.65rem',
+                      marginBottom: '0.6rem',
+                      borderRadius: '10px',
+                      background: 'rgba(32, 43, 112, 0.06)',
+                      border: '1px solid rgba(32, 43, 112, 0.14)',
+                      fontSize: '0.73rem',
+                      fontWeight: 600,
+                      color: '#202B70',
+                    }}
+                  >
+                    <Lock size={13} style={{ flexShrink: 0 }} />
+                    <span>
+                      {schoolTerm.activeTerm === 1
+                        ? t('Active: Term 1 · Term 2 locked until Feb 7', 'المفعل: الترم الأول · الترم الثاني مغلق حتى 7 فبراير')
+                        : t('Active: Term 2 · Term 1 is now closed', 'المفعل: الترم الثاني · الترم الأول مغلق الآن')}
                     </span>
-                  ))}
-                  <span className="cd-skill-chip">
-                    <Terminal size={13} /> {t('CODLY Lab Projects', 'مشاريع مختبر كودلي')}
-                  </span>
-                </div>
-              </div>
-            )}
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.85rem', flexWrap: 'wrap' }}>
+                    {([
+                      { id: 'all', en: 'All Terms', ar: 'كل الترمين' },
+                      { id: 1, en: 'Term 1', ar: 'الترم الأول' },
+                      { id: 2, en: 'Term 2', ar: 'الترم الثاني' },
+                    ] as const).map((tab) => {
+                      const isActive = selectedTerm === tab.id;
+                      const isTabLocked = tab.id === schoolTerm.lockedTerm;
+                      return (
+                        <button
+                          key={String(tab.id)}
+                          type="button"
+                          onClick={() => setSelectedTerm(tab.id)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.28rem',
+                            padding: '0.32rem 0.68rem',
+                            borderRadius: '999px',
+                            border: isActive ? '1px solid #202B70' : '1px solid #E5E8F0',
+                            background: isActive ? '#202B70' : '#F7F8FC',
+                            color: isActive ? '#FFFFFF' : isTabLocked ? '#8A92A8' : '#4E5773',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {isTabLocked && <Lock size={11} />}
+                          {lang === 'ar' ? tab.ar : tab.en}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
 
-            {/* About This Course + Prerequisites & Ideal Audience */}
-            <div className="cd-card">
-              <h2 className="cd-card-title">{t('About this course', 'عن هذه الدورة')}</h2>
-              <p className="cd-description">{description}</p>
-
-              {(fallbackContent?.prerequisitesEn || fallbackContent?.audienceEn) && (
-                <div className="cd-info-split">
-                  {fallbackContent?.prerequisitesEn && (
-                    <div className="cd-info-subbox">
-                      <h4>{t('Prerequisites', 'المتطلبات المسبقة')}</h4>
-                      <ul>
-                        {(lang === 'ar' ? fallbackContent.prerequisitesAr : fallbackContent.prerequisitesEn).map((item) => (
-                          <li key={item}>
-                            <Check size={14} /> <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {fallbackContent?.audienceEn && (
-                    <div className="cd-info-subbox">
-                      <h4>{t('Who this course is for', 'لمن هذه الدورة؟')}</h4>
-                      <ul>
-                        {(lang === 'ar' ? fallbackContent.audienceAr : fallbackContent.audienceEn).map((item) => (
-                          <li key={item}>
-                            <Check size={14} /> <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Interactive Collapsible Curriculum Accordion */}
-          <div id="cd-curriculum" className="cd-card cd-section-anchor">
-            <div className="cd-curriculum-head">
-              <div>
-                <h2 className="cd-card-title" style={{ marginBottom: '0.25rem' }}>
-                  {t('Course Curriculum', 'محتوى الدورة التدريبية')}
-                </h2>
-                <p className="cd-curriculum-meta">
-                  {sections.length} {t('modules', 'وحدات')} • {totalLessons} {t('lessons', 'درس')} • {meta.durationHours}{' '}
-                  {t('hours total length', 'ساعة إجمالاً')}
-                </p>
-              </div>
-              <button type="button" className="cd-expand-btn" onClick={toggleAllSections}>
-                {allExpanded ? t('Collapse all', 'طي الكل') : t('Expand all', 'توسيع الكل')}
-              </button>
-            </div>
-
-            <div className="cd-accordion-list">
-              {sections.map((sec, secIdx) => {
-                const isOpen = Boolean(expandedSections[sec.id]);
-                const lessons = sec.lessons ?? [];
-                const sectionMinutes = lessons.reduce((sum: number, l: Record<string, any>) => {
-                  const mins =
-                    typeof l.durationMin === 'number'
-                      ? l.durationMin
-                      : typeof l.durationSeconds === 'number' && l.durationSeconds > 0
-                      ? Math.max(1, Math.round(l.durationSeconds / 60))
-                      : 20;
-                  return sum + mins;
-                }, 0);
-
-                return (
-                  <div key={sec.id} className={`cd-module${isOpen ? ' is-open' : ''}`}>
-                    <button
-                      type="button"
-                      className="cd-module-trigger"
-                      aria-expanded={isOpen}
-                      onClick={() => toggleSection(sec.id)}
-                    >
-                      <span className="cd-module-left">
-                        <ChevronDown size={17} className="cd-module-chevron" />
-                        <span className="cd-module-num">0{secIdx + 1}</span>
-                        <strong>{lang === 'ar' ? sec.titleAr || sec.titleEn : sec.titleEn || sec.titleAr}</strong>
-                      </span>
-                      <span className="cd-module-meta">
-                        {lessons.length} {t('lessons', 'دروس')} · {sectionMinutes} {t('min', 'دقيقة')}
-                      </span>
-                    </button>
-
-                    {isOpen && (
-                      <div className="cd-lesson-list">
-                        {lessons.map((les: Record<string, any>, lesIdx: number) => {
-                          const canPreview = Boolean(les.isFreePreview) || (secIdx === 0 && lesIdx === 0);
-                          const lessonMins =
-                            typeof les.durationMin === 'number'
-                              ? les.durationMin
-                              : typeof les.durationSeconds === 'number' && les.durationSeconds > 0
-                              ? Math.max(1, Math.round(les.durationSeconds / 60))
-                              : 20;
-                          return (
-                            <div key={les.id} className="cd-lesson-row">
-                              <span className="cd-lesson-left">
-                                <span className={`cd-lesson-icon is-${String(les.type || 'VIDEO').toLowerCase()}`}>
-                                  {getLessonIcon(les.type)}
-                                </span>
-                                <span className="cd-lesson-title">
+            <div>
+              {sections
+                .filter((sec) => {
+                  if (selectedTerm === 'all') return true;
+                  const term = extractTermFromTitle(sec.titleEn, sec.titleAr);
+                  return term === null || term === selectedTerm;
+                })
+                .map((sec, secIdx) => {
+                  const isOpen = Boolean(expandedSections[sec.id]);
+                  const lessons = sec.lessons ?? [];
+                  const secTerm = extractTermFromTitle(sec.titleEn, sec.titleAr);
+                  const schoolTerm = getActiveSchoolTerm();
+                  const isTermLocked = secTerm !== null && secTerm === schoolTerm.lockedTerm;
+                  const rawTitle = lang === 'ar' ? sec.titleAr || sec.titleEn : sec.titleEn || sec.titleAr;
+                  const cleanTitle = stripTermPrefix(rawTitle);
+                  return (
+                    <div key={sec.id} style={isTermLocked ? { opacity: 0.72 } : undefined}>
+                      <button
+                        type="button"
+                        className="nat-sec-btn"
+                        aria-expanded={isOpen}
+                        onClick={() => toggleSection(sec.id)}
+                      >
+                        <span style={{ display: 'grid', gap: '0.2rem', textAlign: 'start' }}>
+                          {secTerm && (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.25rem',
+                                width: 'fit-content',
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '0.1rem 0.45rem',
+                                borderRadius: '999px',
+                                background: isTermLocked
+                                  ? 'rgba(100, 116, 139, 0.14)'
+                                  : secTerm === 1
+                                  ? 'rgba(32, 43, 112, 0.1)'
+                                  : 'rgba(247, 147, 30, 0.14)',
+                                color: isTermLocked ? '#64748B' : secTerm === 1 ? '#202B70' : '#C26606',
+                              }}
+                            >
+                              {isTermLocked && <Lock size={10} />}
+                              {secTerm === 1 ? t('Term 1', 'الترم الأول') : t('Term 2', 'الترم الثاني')}
+                              {isTermLocked ? ` · ${t('Locked', 'مغلق')}` : ''}
+                            </span>
+                          )}
+                          <span>{cleanTitle}</span>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--muted)' }}>
+                            {lessons.length} {t('lessons', 'دروس')}
+                          </span>
+                        </span>
+                        <ChevronDown size={16} style={{ flexShrink: 0, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
+                      </button>
+                      {isOpen && (
+                        <div className="nat-sec-lessons">
+                          {lessons.map((les: Record<string, any>, lesIdx: number) => {
+                            const canPreview = !isTermLocked && (Boolean(les.isFreePreview) || (secIdx === 0 && lesIdx === 0));
+                            const mins = les.durationMin || Math.max(1, Math.round(Number(les.durationSeconds || 900) / 60));
+                            return (
+                              <button
+                                key={les.id}
+                                type="button"
+                                className="nat-sec-lesson-item"
+                                onClick={() => {
+                                  if (isTermLocked) {
+                                    showToast(
+                                      secTerm === 2
+                                        ? t('Term 2 is locked until the second school term begins (Feb 7).', 'الترم الثاني مغلق حالياً حتى بداية الترم الثاني بالمدارس (7 فبراير).')
+                                        : t('Term 1 is closed because Term 2 has already started.', 'الترم الأول مغلق حالياً لأن الترم الثاني قد بدأ.')
+                                    );
+                                    return;
+                                  }
+                                  if (canPreview) {
+                                    setPreviewLesson(les);
+                                    setPreviewOpen(true);
+                                  } else {
+                                    showToast(t('Enroll in this course to unlock all lessons.', 'سجّل في الدورة لفتح جميع الدروس.'));
+                                  }
+                                }}
+                              >
+                                {isTermLocked ? (
+                                  <Lock size={14} color="#64748B" style={{ flexShrink: 0 }} />
+                                ) : (
+                                  <PlayCircle size={15} color="#202B70" style={{ flexShrink: 0 }} />
+                                )}
+                                <span style={{ flex: 1, textAlign: 'start' }}>
                                   {lang === 'ar' ? les.titleAr || les.titleEn : les.titleEn || les.titleAr}
                                 </span>
-                              </span>
-                              <span className="cd-lesson-right">
-                                {canPreview && (
-                                  <button
-                                    type="button"
-                                    className="cd-preview-pill"
-                                    onClick={() => {
-                                      setPreviewLesson(les);
-                                      setPreviewOpen(true);
-                                    }}
-                                  >
-                                    {les.videoUrl ? t('Watch Video', 'مشاهدة الفيديو') : t('Preview', 'معاينة')}
-                                  </button>
-                                )}
-                                <span className="cd-lesson-type">{les.type}</span>
-                                <span className="cd-lesson-dur">{lessonMins} {t('min', 'د')}</span>
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Instructor Profile Card */}
-          <div id="cd-instructor" className="cd-card cd-section-anchor">
-            <h2 className="cd-card-title">{t('Your Instructor', 'مدرب الدورة')}</h2>
-            <div className="cd-instructor-box">
-              <div className="cd-instructor-avatar-lg" style={{ background: instructorInfo.gradient }}>
-                {instructorInitials}
-              </div>
-              <div className="cd-instructor-details">
-                <h3>{instructorName}</h3>
-                <div className="cd-instructor-headline">
-                  {lang === 'ar' ? instructorInfo.roleAr : instructorInfo.roleEn}
-                </div>
-                <div className="cd-instructor-metrics">
-                  <span>
-                    <Star size={14} fill="#F59E0B" color="#F59E0B" />{' '}
-                    {meta.reviewCount > 0 && meta.rating !== null ? meta.rating.toFixed(1) : t('New', 'جديد')} {t('Course Rating', 'تقييم الدورة')}
-                  </span>
-                  <span><Users size={14} /> {formatEnrolledCount(meta.enrolledCount, lang)} {t('Enrolled', 'مسجل')}</span>
-                </div>
-                <p>{lang === 'ar' ? instructorInfo.bioAr : instructorInfo.bioEn}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Student Reviews & Rating Breakdown */}
-          <div id="cd-reviews" className="cd-card cd-section-anchor">
-            <h2 className="cd-card-title">{t('Learner Reviews', 'تقييمات المتعلمين')}</h2>
-            <div className="cd-reviews-summary">
-              <div className="cd-rating-big">
-                <strong>{meta.reviewCount > 0 && meta.rating !== null ? meta.rating.toFixed(1) : t('New', 'جديد')}</strong>
-                {meta.reviewCount > 0 && (
-                  <div className="cd-stars-row">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star key={s} size={15} fill="#F59E0B" color="#F59E0B" />
-                    ))}
-                  </div>
-                )}
-                <span>{meta.reviewCount} {t('verified ratings', 'تقييم موثق')}</span>
-              </div>
-
-              <div className="cd-rating-bars">
-                {[5, 4, 3, 2, 1].map((stars) => {
-                  const total = isPreviewOnly ? 100 : realReviews.length;
-                  const count = isPreviewOnly
-                    ? { 5: 82, 4: 13, 3: 4, 2: 1, 1: 0 }[stars] || 0
-                    : realReviews.filter((r: any) => Math.round(Number(r.rating)) === stars).length;
-                  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-                  return (
-                    <div key={stars} className="cd-bar-row">
-                      <span>{stars} ★</span>
-                      <div className="cd-bar-track">
-                        <div className="cd-bar-fill" style={{ width: `${pct}%` }} />
-                      </div>
-                      <em>{pct}%</em>
+                                <span style={{ fontSize: '0.72rem', color: 'var(--muted)', flexShrink: 0 }}>
+                                  {mins} {t('m', 'د')}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
+            </div>
+          </aside>
+
+          {/* 2. Center Column: Hero Video + Title + 4 Stat Cards + Tabs */}
+          <main style={{ minWidth: 0 }}>
+            <div
+              className="nat-video-hero"
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                setPreviewLesson(course.promoVideoUrl ? null : firstVideoLesson);
+                setPreviewOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  setPreviewLesson(course.promoVideoUrl ? null : firstVideoLesson);
+                  setPreviewOpen(true);
+                }
+              }}
+            >
+              {course.thumbnailUrl ? (
+                <img
+                  src={course.thumbnailUrl}
+                  alt={title}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+              ) : (
+                <CourseThumbnailArt theme={meta.coverTheme} />
+              )}
+              <div className="nat-video-hero-play">
+                <span className="nat-play-circle">
+                  <Play size={26} fill="currentColor" />
+                </span>
               </div>
             </div>
 
-            {/* Add a Review Form */}
-            {!isPreviewOnly && (
-              <div
-                style={{
-                  marginTop: '1.25rem',
-                  marginBottom: '1.25rem',
-                  padding: '1rem',
-                  borderRadius: '14px',
-                  border: '1px solid var(--border)',
-                  background: 'var(--surface-alt)',
-                }}
-              >
-                <h3 style={{ margin: '0 0 0.6rem', fontSize: '1rem' }}>
-                  {t('Write a Review', 'أضف تقييمك للدورة')}
-                </h3>
-                {!user ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-                    <span style={{ fontSize: '0.88rem', color: 'var(--muted)' }}>
-                      {t('Sign in as an enrolled learner to leave a review.', 'سجّل الدخول كمتعلم مسجل لإضافة تقييمك.')}
-                    </span>
-                    <Link to="/login" className="btn btn-outline lp-btn-sm">
-                      {t('Sign In', 'تسجيل الدخول')}
-                    </Link>
-                  </div>
-                ) : (
+            <div style={{ marginTop: '1.25rem' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                {badgeInfo && <span className="nat-badge nat-badge-orange">{badgeInfo.text}</span>}
+                {course.category && <span className="nat-badge">{lang === 'ar' ? course.category.nameAr : course.category.nameEn}</span>}
+              </div>
+              <h1 style={{ margin: '0 0 0.5rem', fontSize: '1.85rem', color: 'var(--text)' }}>{title}</h1>
+              <p style={{ margin: 0, color: 'var(--muted)', fontSize: '1rem', lineHeight: 1.6 }}>{subtitle || description}</p>
+            </div>
+
+            {/* 4 Stat Cards */}
+            <div className="nat-stat-strip">
+              <div className="nat-stat-box">
+                <Star size={18} color="#F7931E" />
+                <div>
+                  <small>{t('Ratings', 'التقييمات')}</small>
+                  <strong>{meta.reviewCount > 0 && meta.rating !== null ? `${meta.rating.toFixed(1)} (${meta.reviewCount})` : t('New', 'جديد')}</strong>
+                </div>
+              </div>
+              <div className="nat-stat-box">
+                <Layers size={18} color="#202B70" />
+                <div>
+                  <small>{t('Level', 'المستوى')}</small>
+                  <strong>{getLevelLabel(course.level, lang)}</strong>
+                </div>
+              </div>
+              <div className="nat-stat-box">
+                <Users size={18} color="#202B70" />
+                <div>
+                  <small>{t('Students', 'الطلاب')}</small>
+                  <strong>{formatEnrolledCount(meta.enrolledCount, lang)} {t('Enrolled', 'مسجل')}</strong>
+                </div>
+              </div>
+              <div className="nat-stat-box">
+                <Clock size={18} color="#202B70" />
+                <div>
+                  <small>{t('Durations', 'المدة')}</small>
+                  <strong>{meta.durationHours}h ({totalLessons} {t('Lessons', 'درس')})</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Tabs */}
+            <div className="nat-tabs-bar" role="tablist">
+              {(
+                [
+                  { id: 'overview', en: 'Overview', ar: 'نظرة عامة' },
+                  { id: 'reviews', en: `Reviews (${meta.reviewCount})`, ar: `التقييمات (${meta.reviewCount})` },
+                  { id: 'author', en: 'Teacher', ar: 'المعلم' },
+                  { id: 'faq', en: 'FAQ', ar: 'الأسئلة الشائعة' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  className={`nat-tab-btn${activeTab === tab.id ? ' is-active' : ''}`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  {lang === 'ar' ? tab.ar : tab.en}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === 'overview' && (
+              <div className="nat-panel" style={{ padding: '1.5rem' }}>
+                <h2 style={{ marginTop: 0, fontSize: '1.2rem' }}>{t('About this course', 'عن هذه الدورة')}</h2>
+                <p style={{ color: 'var(--text)', lineHeight: 1.75 }}>{description}</p>
+                {outcomes.length > 0 && (
+                  <>
+                    <h3 style={{ marginTop: '1.25rem', fontSize: '1.05rem' }}>{t("What you'll learn", 'ماذا ستتعلم')}</h3>
+                    <div className="cd-outcomes-grid">
+                      {outcomes.map((outcome) => (
+                        <div key={outcome} className="cd-outcome-item">
+                          <CheckCircle2 size={17} className="cd-outcome-icon" />
+                          <span>{outcome}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'reviews' && (
+              <div className="nat-panel" style={{ padding: '1.5rem' }}>
+                <h2 style={{ marginTop: 0, fontSize: '1.2rem' }}>{t('Learner Reviews', 'تقييمات الطلاب')}</h2>
+                {!isPreviewOnly && user && (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (!reviewComment.trim() || reviewMutation.isPending) return;
                       reviewMutation.mutate({ rating: reviewRating, comment: reviewComment.trim() });
                     }}
-                    style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}
+                    style={{ display: 'grid', gap: '0.65rem', marginBottom: '1.25rem' }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 600, marginInlineEnd: '0.35rem' }}>
-                        {t('Your Rating:', 'تقييمك:')}
-                      </span>
+                    <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
                       {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          aria-label={`${star} stars`}
-                          onClick={() => setReviewRating(star)}
-                          style={{
-                            border: 'none',
-                            background: 'transparent',
-                            cursor: 'pointer',
-                            padding: '0.15rem',
-                            display: 'inline-flex',
-                          }}
-                        >
-                          <Star
-                            size={20}
-                            fill={star <= reviewRating ? '#F59E0B' : 'none'}
-                            color={star <= reviewRating ? '#F59E0B' : '#94A3B8'}
-                          />
+                        <button key={star} type="button" onClick={() => setReviewRating(star)} style={{ border: 'none', background: 'transparent', cursor: 'pointer' }}>
+                          <Star size={18} fill={star <= reviewRating ? '#F7931E' : 'none'} color={star <= reviewRating ? '#F7931E' : '#94A3B8'} />
                         </button>
                       ))}
                     </div>
-                    <textarea
-                      className="textarea"
-                      rows={3}
-                      maxLength={1000}
-                      required
-                      placeholder={t('Share your experience with this course...', 'شارك تجربتك مع هذه الدورة...')}
-                      value={reviewComment}
-                      onChange={(e) => setReviewComment(e.target.value)}
-                    />
-                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      <button
-                        type="submit"
-                        className="btn btn-primary lp-btn-sm"
-                        disabled={reviewMutation.isPending || !reviewComment.trim()}
-                      >
-                        {reviewMutation.isPending
-                          ? t('Submitting...', 'جاري الإرسال...')
-                          : t('Submit Review', 'نشر التقييم')}
-                      </button>
-                    </div>
+                    <textarea className="textarea" rows={2} required placeholder={t('Share your experience...', 'شارك رأيك في الدورة...')} value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
+                    <button type="submit" className="btn btn-primary lp-btn-sm" style={{ justifySelf: 'start' }} disabled={reviewMutation.isPending}>
+                      {t('Submit Review', 'إرسال التقييم')}
+                    </button>
                   </form>
+                )}
+                {realReviews.length === 0 ? (
+                  <p style={{ color: 'var(--muted)' }}>{t('No reviews yet.', 'لا توجد تقييمات بعد.')}</p>
+                ) : (
+                  <div className="cd-reviews-list">
+                    {realReviews.map((rev: any) => (
+                      <article key={rev.id} className="cd-review-item">
+                        <div className="cd-review-top">
+                          <strong>{rev.user?.profile?.displayName || rev.user?.email || t('Student', 'طالب')}</strong>
+                          <span>{rev.rating} ★</span>
+                        </div>
+                        {rev.comment && <p>{rev.comment}</p>}
+                      </article>
+                    ))}
+                  </div>
                 )}
               </div>
             )}
 
-            <div className="cd-reviews-list">
-              {isPreviewOnly ? (
-                sampleReviews.map((rev) => (
-                  <article key={rev.id} className="cd-review-item">
-                    <div className="cd-review-top">
-                      <div className="cd-review-author">
-                        <span className="cd-review-avatar">{rev.initials}</span>
-                        <div>
-                          <strong>{rev.name}</strong>
-                          <span>{lang === 'ar' ? rev.dateAr : rev.dateEn}</span>
-                        </div>
-                      </div>
-                      <div className="cd-stars-row">
-                        {Array.from({ length: rev.rating }).map((_, idx) => (
-                          <Star key={idx} size={13} fill="#F59E0B" color="#F59E0B" />
-                        ))}
-                      </div>
-                    </div>
-                    <p>{lang === 'ar' ? rev.commentAr : rev.commentEn}</p>
-                  </article>
-                ))
-              ) : realReviews.length === 0 ? (
-                <p style={{ color: 'var(--muted)', margin: '0.5rem 0 0', fontSize: '0.9rem' }}>
-                  {t('No reviews yet. Be the first enrolled learner to review this course!', 'لا توجد تقييمات بعد. كن أول متعلم يقيّم هذه الدورة!')}
-                </p>
-              ) : (
-                realReviews.map((rev: any) => {
-                  const reviewerName =
-                    rev.user?.profile?.displayName ||
-                    `${rev.user?.profile?.firstName || ''} ${rev.user?.profile?.lastName || ''}`.trim() ||
-                    rev.user?.email ||
-                    t('Learner', 'متعلم');
-                  const initials = reviewerName
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((p: string) => p[0] || '')
-                    .join('')
-                    .toUpperCase() || 'U';
-                  return (
-                    <article key={rev.id} className="cd-review-item">
-                      <div className="cd-review-top">
-                        <div className="cd-review-author">
-                          <span className="cd-review-avatar">{initials}</span>
-                          <div>
-                            <strong>{reviewerName}</strong>
-                            <span>
-                              {new Date(rev.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', {
-                                year: 'numeric',
-                                month: 'short',
-                                day: 'numeric',
-                              })}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="cd-stars-row">
-                          {Array.from({ length: Math.max(1, Math.min(5, Number(rev.rating || 5))) }).map((_, idx) => (
-                            <Star key={idx} size={13} fill="#F59E0B" color="#F59E0B" />
-                          ))}
-                        </div>
-                      </div>
-                      {rev.comment && <p>{rev.comment}</p>}
-                    </article>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Right Sticky Enrollment Sidebar Card */}
-        <aside className="cd-sidebar" aria-label={t('Course enrollment', 'التسجيل في الدورة')}>
-          <div className="cd-enroll-card">
-            {(() => {
-              const firstVideoLesson =
-                sections.flatMap((s: any) => s.lessons || []).find((l: any) => l.videoUrl) ||
-                sections[0]?.lessons?.[0] ||
-                null;
-              const openCoverPreview = () => {
-                setPreviewLesson(course.promoVideoUrl ? null : firstVideoLesson);
-                setPreviewOpen(true);
-              };
-              return (
-                <div
-                  className="cd-enroll-cover"
-                  onClick={openCoverPreview}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') openCoverPreview();
-                  }}
-                >
-                  {course.thumbnailUrl ? (
-                    <img
-                      src={course.thumbnailUrl}
-                      alt={title}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                    />
-                  ) : (
-                    <CourseThumbnailArt theme={meta.coverTheme} />
-                  )}
-                  <div className="cd-cover-overlay">
-                    <span className="cd-play-btn">
-                      <Play size={20} fill="currentColor" />
-                    </span>
-                    <span className="cd-play-label">
-                      {course.promoVideoUrl || firstVideoLesson?.videoUrl
-                        ? t('Play Course Video', 'تشغيل فيديو الدورة')
-                        : t('Preview this course', 'معاينة الدورة مجاناً')}
-                    </span>
+            {activeTab === 'author' && (
+              <div className="nat-panel" style={{ padding: '1.5rem' }}>
+                <div className="cd-instructor-box">
+                  <div className="cd-instructor-avatar-lg" style={{ background: instructorInfo.gradient }}>
+                    {instructorInitials}
+                  </div>
+                  <div className="cd-instructor-details">
+                    <h3>{instructorName}</h3>
+                    <div className="cd-instructor-headline">{lang === 'ar' ? instructorInfo.roleAr : instructorInfo.roleEn}</div>
+                    <p>{lang === 'ar' ? instructorInfo.bioAr : instructorInfo.bioEn}</p>
                   </div>
                 </div>
-              );
-            })()}
-
-            <div className="cd-enroll-body">
-              <div className="cd-price-row">
-                {isFree ? (
-                  <span className="cd-price-main is-free">{t('Free', 'مجاني')}</span>
-                ) : (
-                  <>
-                    <span className="cd-price-main">${finalPrice}</span>
-                    {originalPrice > finalPrice && <del className="cd-price-old">${originalPrice}</del>}
-                    {pctSaved > 0 && (
-                      <span className="cd-price-discount">
-                        {pctSaved}% {t('OFF', 'خصم')}
-                      </span>
-                    )}
-                  </>
-                )}
               </div>
+            )}
 
-              {appliedCoupon && (
-                <div className="cd-coupon-applied">
-                  <Tag size={13} />
-                  <span>
-                    {t(`Coupon ${appliedCoupon} applied`, `تم تفعيل الكوبون ${appliedCoupon}`)}
-                  </span>
-                  <button type="button" onClick={() => setAppliedCoupon(null)} aria-label={t('Remove coupon', 'إزالة الكوبون')}>
-                    <X size={13} />
-                  </button>
+            {activeTab === 'faq' && (
+              <div className="nat-panel" style={{ padding: '1.5rem', display: 'grid', gap: '0.85rem' }}>
+                <div>
+                  <strong>{t('How do I access the lessons after enrolling?', 'كيف أصل للدروس بعد الاشتراك؟')}</strong>
+                  <p style={{ margin: '0.25rem 0 0', color: 'var(--muted)' }}>{t('You immediately unlock the Student Course Player with video chapters, notes, and quizzes.', 'تفتح لك شاشة التعلم مباشرة مع الفيديوهات والمرفقات والملاحظات والاختبارات.')}</p>
+                </div>
+                <div>
+                  <strong>{t('Can I ask the teacher if I do not understand a concept?', 'هل يمكنني سؤال المعلم عند عدم فهم جزئية؟')}</strong>
+                  <p style={{ margin: '0.25rem 0 0', color: 'var(--muted)' }}>{t('Yes, inside the Course Player you can message the teacher and track weak concepts.', 'نعم، داخل شاشة التعلم يمكنك مراسلة المعلم وتتبع المفاهيم التي تحتاج مراجعة.')}</p>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* 3. End Column: Sticky Purchase & Coupon Card */}
+          <aside className="nat-panel nat-buy-card" aria-label={t('Course enrollment', 'التسجيل في الدورة')}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--muted)' }}>
+              {t('Full course', 'الدورة كاملة')}
+            </span>
+            <div className="nat-buy-price-row">
+              {isFree ? (
+                <span className="nat-buy-price">{t('Free', 'مجاني')}</span>
+              ) : (
+                <div>
+                  <span className="nat-buy-price">{formatCoursePrice(finalPrice, lang)}</span>
+                  {originalPrice > finalPrice && (
+                    <del style={{ display: 'block', color: 'var(--muted)', fontSize: '0.9rem' }}>
+                      {formatCoursePrice(originalPrice, lang)}
+                    </del>
+                  )}
                 </div>
               )}
+              {pctSaved > 0 && <span className="nat-discount-pill">{pctSaved}% {t('OFF', 'خصم')}</span>}
+            </div>
 
+            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.65rem' }}>
               <button
                 type="button"
-                className="btn btn-primary cd-enroll-cta"
+                className="btn btn-primary"
+                style={{ flex: 1 }}
                 disabled={enrollMutation.isPending || isPreviewOnly}
                 onClick={() => enrollMutation.mutate()}
               >
                 {enrollMutation.isPending
                   ? t('Processing...', 'جاري المعالجة...')
-                  : isPreviewOnly
-                  ? t('Enrollment Opens When Server Online', 'التسجيل يُفتح عند اتصال الخادم')
                   : isFree
-                  ? t('Enroll Now — Free', 'سجّل الآن مجاناً')
-                  : t('Enroll Now & Unlock Course', 'سجّل الآن وافتح الدورة')}
+                  ? t('Enroll Free', 'سجّل مجاناً')
+                  : t('Enroll Now', 'اشترك الآن')}
               </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                aria-label={t('Save course', 'حفظ الدورة')}
+                onClick={handleWishlist}
+              >
+                <Heart size={16} fill={wishlisted ? '#F7931E' : 'none'} color={wishlisted ? '#F7931E' : 'currentColor'} />
+              </button>
+            </div>
 
-              {(() => {
-                const videoLes = sections.flatMap((s: any) => s.lessons || []).find((l: any) => l.videoUrl);
-                if (!course.promoVideoUrl && !videoLes) return null;
-                return (
-                  <button
-                    type="button"
-                    className="btn btn-outline cd-preview-cta"
-                    style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
-                    onClick={() => {
-                      setPreviewLesson(course.promoVideoUrl ? null : videoLes);
-                      setPreviewOpen(true);
-                    }}
-                  >
-                    <Play size={15} fill="currentColor" /> {t('Watch Course Video', 'مشاهدة فيديو الدورة')}
-                  </button>
-                );
-              })()}
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ width: '100%', marginBottom: '0.85rem' }}
+              onClick={() => {
+                setPreviewLesson(course.promoVideoUrl ? null : firstVideoLesson);
+                setPreviewOpen(true);
+              }}
+            >
+              {t('Watch Free Preview', 'مشاهدة معاينة مجانية')}
+            </button>
 
-              {isPreviewOnly && (
-                <button type="button" className="btn btn-mint cd-preview-cta" onClick={() => setPreviewOpen(true)}>
-                  <Terminal size={15} /> {t('Try Interactive Lesson Preview', 'جرّب معاينة الدرس التفاعلية')}
-                </button>
-              )}
+            <div className="cd-guarantee" style={{ marginBottom: '1rem' }}>
+              <ShieldCheck size={16} />
+              <span>{t('14-day money-back guarantee', 'ضمان استرداد خلال 14 يوماً')}</span>
+            </div>
 
-              <div className="cd-quick-actions">
-                <button type="button" className={`cd-action-btn${wishlisted ? ' is-saved' : ''}`} onClick={handleWishlist}>
-                  <Heart size={15} fill={wishlisted ? 'currentColor' : 'none'} />
-                  <span>{wishlisted ? t('Saved', 'محفوظة') : t('Save Course', 'حفظ الدورة')}</span>
-                </button>
-                <button type="button" className="cd-action-btn" onClick={handleShare}>
-                  <Share2 size={15} />
-                  <span>{t('Share', 'مشاركة')}</span>
-                </button>
-              </div>
+            <div className="cd-includes" style={{ marginTop: 0 }}>
+              <h4>{t('This course includes', 'تشمل هذه الدورة')}</h4>
+              <ul>
+                <li><Clock size={15} /><span>{meta.durationHours} {t('hours on-demand video', 'ساعة من الدروس المرئية')}</span></li>
+                <li><FileCode2 size={15} /><span>{t('Assignments & Exam Practice', 'واجبات وتدريبات امتحانية')}</span></li>
+                <li><Layers size={15} /><span>{t('Downloadable resources', 'مرفقات وملخصات للتحميل')}</span></li>
+                <li><InfinityIcon size={15} /><span>{t('Full access on Mobile & Desktop', 'وصول كامل عبر الموبايل والكمبيوتر')}</span></li>
+                <li><Award size={15} /><span>{t('Certificate of completion', 'شهادة إتمام معتمدة')}</span></li>
+              </ul>
+            </div>
 
-              {!isFree && (
-                <form className="cd-coupon-form" onSubmit={handleApplyCoupon}>
+            {!isFree && (
+              <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+                <strong style={{ display: 'block', fontSize: '0.88rem', marginBottom: '0.5rem' }}>{t('Coupon', 'كود الخصم')}</strong>
+                <form className="cd-coupon-form" style={{ margin: 0 }} onSubmit={handleApplyCoupon}>
                   <input
                     className="input"
-                    placeholder={t('Promo code (try CODLY20)', 'كود خصم (جرّب CODLY20)')}
+                    placeholder={t('Enter Coupon', 'أدخل الكوبون')}
                     value={couponCode}
                     onChange={(e) => setCouponCode(e.target.value)}
                   />
-                  <button type="submit" className="btn btn-outline">
-                    {t('Apply', 'تطبيق')}
-                  </button>
+                  <button type="submit" className="btn btn-primary">{t('Apply', 'تطبيق')}</button>
                 </form>
-              )}
-
-              <div className="cd-includes">
-                <h4>{t('This course includes:', 'تشمل هذه الدورة:')}</h4>
-                <ul>
-                  <li>
-                    <Clock size={15} />
-                    <span>{meta.durationHours} {t('hours of structured lessons', 'ساعة من الدروس المنظمة')}</span>
-                  </li>
-                  <li>
-                    <FileCode2 size={15} />
-                    <span>{t('Interactive CODLY Coding Sandbox', 'مختبر كودلي البرمجي التفاعلي')}</span>
-                  </li>
-                  <li>
-                    <Layers size={15} />
-                    <span>{t('Graded assignments & capstone project', 'واجبات مقيمة ومشروع تطبيقي')}</span>
-                  </li>
-                  <li>
-                    <InfinityIcon size={15} />
-                    <span>{t('Full lifetime access (Desktop & Mobile)', 'وصول كامل مدى الحياة على جميع الأجهزة')}</span>
-                  </li>
-                  <li>
-                    <Award size={15} />
-                    <span>{t('Verified CODLY Completion Certificate', 'شهادة إتمام معتمدة وقابلة للتحقق')}</span>
-                  </li>
-                </ul>
               </div>
+            )}
+          </aside>
+        </div>
+      </div>
 
-              <div className="cd-guarantee">
-                <ShieldCheck size={16} />
-                <span>{t('14-day hassle-free refund guarantee', 'ضمان استرداد كامل خلال 14 يوماً')}</span>
-              </div>
-            </div>
-          </div>
-        </aside>
-      </section>
-
-      {/* 3. Related Courses (Uses Untouched Unified CourseCard) */}
+      {/* Related Courses */}
       <section className="cd-related-section">
         <div className="courses-container">
           <div className="home-v2-section-head">
@@ -1575,7 +1400,6 @@ export const CourseDetailsPage: React.FC = () => {
               {t('Browse All Courses', 'عرض جميع الدورات')} <ArrowRight size={15} />
             </Link>
           </div>
-
           <div className="home-courses-grid">
             {relatedCourses.map((rel) => (
               <CourseCard key={rel.id} course={rel} />
@@ -1632,20 +1456,19 @@ export const CourseDetailsPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="cd-modal-lab">
-                <div className="cd-modal-lab-bar">
-                  <span>● CODLY LAB SANDBOX</span>
-                  <button type="button" className="home-v2-lab-run" onClick={() => setPreviewRan(true)}>
-                    <Play size={12} fill="currentColor" /> {t('Run Preview', 'تشغيل المعاينة')}
-                  </button>
+              <div className="cd-modal-study-preview">
+                <div className="cd-modal-study-heading">
+                  <BookOpen size={17} />
+                  <strong>{t('What you will study', 'ماذا ستدرس')}</strong>
                 </div>
-                <pre>
-                  <code>{fallbackContent?.previewCode || `console.log("Welcome to ${course.titleEn} on CODLY!");`}</code>
-                </pre>
-                <div className={`home-v2-lab-console${previewRan ? ' is-fresh' : ''}`}>
-                  <span className="home-v2-console-label">{t('OUTPUT', 'النتيجة')}</span>
-                  <code>{fallbackContent?.previewOutput || '✓ Ready to start learning on CODLY'}</code>
-                </div>
+                <p>{t('A preview of the topics and practice included in this course.', 'نظرة على الموضوعات والتدريبات التي يتضمنها هذا المقرر.')}</p>
+                <ol>
+                  {(fallbackContent?.sections ?? sections).slice(0, 3).map((section) => (
+                    <li key={section.id}>
+                      {lang === 'ar' ? section.titleAr || section.titleEn : section.titleEn || section.titleAr}
+                    </li>
+                  ))}
+                </ol>
               </div>
             </div>
 

@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PlatformProvider } from './context/PlatformContext';
 import App from './App';
 import './styles.css';
+import './styles/tokens.css';
+import './styles/course-experience.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {

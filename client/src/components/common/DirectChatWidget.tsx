@@ -388,7 +388,7 @@ export const DirectChatWidget: React.FC = () => {
             height: '52px',
             borderRadius: '999px',
             border: 'none',
-            background: 'linear-gradient(135deg, #7657FF 0%, #25D9C3 100%)',
+            background: 'linear-gradient(135deg, #162A72 0%, #F28A32 100%)',
             color: '#FFFFFF',
             boxShadow: '0 10px 26px rgba(118, 87, 255, 0.36)',
             display: 'flex',

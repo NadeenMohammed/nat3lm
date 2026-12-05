@@ -1,0 +1,380 @@
+/* nat3lm Design System Tokens & Reusable Primitives */
+:root {
+  --nat-navy: #202B70;
+  --nat-navy-secondary: #172554;
+  --nat-orange: #F7931E;
+  --nat-bg: #FFFFFF;
+  --nat-bg-soft: #F7F8FC;
+  --nat-text: #20243A;
+  --nat-muted: #747B91;
+  --nat-border: #E5E8F0;
+
+  /* Map legacy CSS variables to exact nat3lm brand tokens */
+  --navy: var(--nat-navy);
+  --navy-deep: var(--nat-navy-secondary);
+  --purple: var(--nat-navy);
+  --purple-soft: rgba(32, 43, 112, 0.10);
+  --mint: var(--nat-orange);
+  --mint-soft: rgba(247, 147, 30, 0.14);
+  --brand-gradient: linear-gradient(125deg, #202B70 0%, #172554 55%, #F7931E 100%);
+  --brand-glow: 0 16px 40px rgba(32, 43, 112, 0.16), 0 10px 28px rgba(247, 147, 30, 0.10);
+  --bg: var(--nat-bg-soft);
+  --surface: var(--nat-bg);
+  --surface-alt: var(--nat-bg-soft);
+  --text: var(--nat-text);
+  --muted: var(--nat-muted);
+  --border: var(--nat-border);
+  --card-shadow: 0 10px 28px rgba(32, 36, 58, 0.06);
+  --glow-purple: 0 10px 24px rgba(32, 43, 112, 0.24);
+  --font-en: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-ar: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+}
+
+[data-theme='dark'] {
+  --bg: #0B1124;
+  --surface: #121B36;
+  --surface-alt: #172554;
+  --text: #F7F8FC;
+  --muted: #A9B2CB;
+  --border: #26355F;
+  --card-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+}
+
+html[lang='ar'] body {
+  font-family: var(--font-ar);
+}
+
+html[lang='en'] body {
+  font-family: var(--font-en);
+}
+
+/* Brand button & surface overrides */
+.btn-primary,
+.checkout-pay-btn {
+  background: linear-gradient(135deg, #202B70 0%, #172554 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 20px rgba(32, 43, 112, 0.24) !important;
+}
+
+.btn-mint,
+.home-v2-btn-mint {
+  background: linear-gradient(135deg, #F7931E 0%, #FFA947 100%) !important;
+  color: #172554 !important;
+  font-weight: 700 !important;
+}
+
+.nat-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  border-radius: 16px;
+  border: 1px dashed var(--border);
+  background: var(--surface-alt);
+  color: var(--muted);
+  gap: 0.75rem;
+}
+
+.nat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: rgba(32, 43, 112, 0.08);
+  color: var(--nat-navy);
+}
+
+.nat-badge-orange {
+  background: rgba(247, 147, 30, 0.14);
+  color: #B45D00;
+}
+
+[data-theme='dark'] .nat-badge {
+  background: rgba(247, 147, 30, 0.16);
+  color: #FFB65C;
+}
+
+/* Auth Background Animations (Login & Register) */
+.nat-auth-canvas {
+  position: relative;
+  overflow: hidden;
+  min-height: calc(100vh - 72px);
+  background: linear-gradient(145deg, #F7F8FC 0%, #EEF2FB 50%, #FFF7EE 100%);
+}
+
+[data-theme='dark'] .nat-auth-canvas {
+  background: linear-gradient(145deg, #0B1124 0%, #111B38 55%, #172554 100%);
+}
+
+.nat-auth-bg-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.nat-auth-grid-overlay {
+  position: absolute;
+  inset: -40px;
+  background-image:
+    linear-gradient(rgba(32, 43, 112, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(32, 43, 112, 0.045) 1px, transparent 1px);
+  background-size: 46px 46px;
+  animation: nat-grid-drift 28s linear infinite;
+}
+
+.nat-auth-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(55px);
+  opacity: 0.55;
+  will-change: transform;
+}
+
+.nat-auth-orb-navy {
+  width: 420px;
+  height: 420px;
+  top: -110px;
+  inset-inline-start: -90px;
+  background: radial-gradient(circle, rgba(32, 43, 112, 0.28) 0%, rgba(23, 37, 84, 0) 70%);
+  animation: nat-float-slow 14s ease-in-out infinite;
+}
+
+.nat-auth-orb-orange {
+  width: 380px;
+  height: 380px;
+  bottom: -90px;
+  inset-inline-end: -80px;
+  background: radial-gradient(circle, rgba(247, 147, 30, 0.28) 0%, rgba(247, 147, 30, 0) 70%);
+  animation: nat-float-reverse 16s ease-in-out infinite;
+}
+
+.nat-auth-orb-mid {
+  width: 260px;
+  height: 260px;
+  top: 42%;
+  inset-inline-end: 14%;
+  background: radial-gradient(circle, rgba(32, 43, 112, 0.16) 0%, rgba(247, 147, 30, 0.12) 50%, transparent 72%);
+  animation: nat-pulse-soft 10s ease-in-out infinite;
+}
+
+.nat-auth-float-shape {
+  position: absolute;
+  border-radius: 22px;
+  border: 1.5px solid rgba(32, 43, 112, 0.12);
+  background: rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(4px);
+  animation: nat-float-slow 12s ease-in-out infinite;
+}
+
+.nat-auth-float-shape.is-1 {
+  width: 84px;
+  height: 84px;
+  top: 16%;
+  inset-inline-start: 10%;
+  transform: rotate(18deg);
+}
+
+.nat-auth-float-shape.is-2 {
+  width: 62px;
+  height: 62px;
+  bottom: 18%;
+  inset-inline-end: 12%;
+  border-color: rgba(247, 147, 30, 0.28);
+  animation-name: nat-float-reverse;
+  animation-duration: 13s;
+}
+
+.nat-auth-float-shape.is-3 {
+  width: 110px;
+  height: 110px;
+  top: 62%;
+  inset-inline-start: 7%;
+  border-radius: 50%;
+  border: 2px dashed rgba(32, 43, 112, 0.16);
+  background: transparent;
+  animation: nat-spin-slow 26s linear infinite;
+}
+
+.nat-auth-float-shape.is-4 {
+  width: 44px;
+  height: 44px;
+  top: 22%;
+  inset-inline-end: 16%;
+  border-radius: 14px;
+  border-color: rgba(247, 147, 30, 0.34);
+  background: rgba(247, 147, 30, 0.08);
+  animation: nat-pulse-soft 8s ease-in-out infinite;
+}
+
+.nat-auth-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  border: 1px solid #E5E8F0;
+  box-shadow: 0 22px 54px rgba(23, 37, 84, 0.09);
+  animation: nat-card-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes nat-card-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes nat-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Global Design Consistency Across All Pages */
+.card {
+  border-radius: 16px;
+  border-color: var(--border, #E5E8F0);
+  box-shadow: 0 8px 24px rgba(32, 36, 58, 0.04);
+}
+
+.input,
+.select,
+.textarea {
+  border-radius: 12px;
+  border-color: var(--border, #E5E8F0);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: #202B70;
+  box-shadow: 0 0 0 3px rgba(32, 43, 112, 0.12);
+}
+
+/* Courses Hero Animation ("Explore Your School Subjects") */
+.courses-hero {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(125deg, #F7F8FC 0%, #EEF2FB 50%, #FFF7EE 100%) !important;
+  background-size: 200% 200% !important;
+  animation: nat-hero-gradient 12s ease infinite;
+}
+
+.courses-hero-art {
+  animation: nat-hero-art-float 5.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes nat-hero-art-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(0, -10px, 0) rotate(1.5deg); }
+}
+
+@keyframes nat-hero-gradient {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes nat-float-slow {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(24px, -28px, 0) rotate(8deg); }
+}
+
+@keyframes nat-float-reverse {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(-26px, 24px, 0) rotate(-8deg); }
+}
+
+@keyframes nat-pulse-soft {
+  0%, 100% { transform: scale(1); opacity: 0.45; }
+  50% { transform: scale(1.16); opacity: 0.7; }
+}
+
+@keyframes nat-grid-drift {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(46px, 46px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nat-auth-grid-overlay,
+  .nat-auth-orb,
+  .nat-auth-float-shape {
+    animation: none !important;
+  }
+}
+
+/* Contained, Bordered Header (Not Full-Width) */
+.site-header {
+  max-width: 1280px !important;
+  width: calc(100% - 2rem) !important;
+  margin: 0.75rem auto !important;
+  border-radius: 18px !important;
+  border: 1px solid var(--border, #E5E8F0) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(12px) !important;
+  box-shadow: 0 8px 26px rgba(32, 36, 58, 0.06) !important;
+  top: 0.75rem !important;
+}
+
+[data-theme='dark'] .site-header {
+  background: rgba(18, 27, 54, 0.94) !important;
+  border-color: #26355F !important;
+}
+
+/* Light Footer (nat3lm Brand) */
+.home-v2-footer {
+  background: #FFFFFF !important;
+  color: #20243A !important;
+  border-top: 1px solid #E5E8F0 !important;
+}
+
+.home-v2-footer-brand p,
+.home-v2-footer-col a,
+.home-v2-footer-bottom {
+  color: #747B91 !important;
+}
+
+.home-v2-footer-col h4 {
+  color: #202B70 !important;
+}
+
+.home-v2-footer-col a:hover {
+  color: #F7931E !important;
+}
+
+.home-v2-footer-newsletter input {
+  background: #F7F8FC !important;
+  color: #20243A !important;
+  border: 1px solid #E5E8F0 !important;
+}
+
+.home-v2-footer-bottom {
+  border-top: 1px solid #E5E8F0 !important;
+}
+
+[data-theme='dark'] .home-v2-footer {
+  background: #0F172F !important;
+  color: #F7F8FC !important;
+  border-top-color: #26355F !important;
+}
+
+[data-theme='dark'] .home-v2-footer-col h4 {
+  color: #FFFFFF !important;
+}
+
+[data-theme='dark'] .home-v2-footer-newsletter input {
+  background: #172554 !important;
+  color: #FFFFFF !important;
+  border-color: #26355F !important;
+}

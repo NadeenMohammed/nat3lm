@@ -157,7 +157,7 @@ export const PricingPage: React.FC = () => {
 
           <p className="pricing-hero-sub">
             {t(
-              'Join thousands of developers mastering full-stack, cloud, AI, and cybersecurity. Start free or unlock full unrestricted catalog access.',
+              'Join thousands of Egyptian preparatory and secondary students mastering their school subjects. Start free or unlock full curriculum access.',
               'انضم إلى آلاف المطورين المتخصصين في تطوير الويب والذكاء الاصطناعي وهندسة السحابة. ابدأ مجاناً أو افتح الوصول الكامل لكل الدورات.'
             )}
           </p>

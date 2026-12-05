@@ -13,8 +13,8 @@ instructorRouter.get('/dashboard', async (req, res, next) => {
     const userId = req.user!.id;
     const whereCourse =
       req.user!.role === 'TEACHING_ASSISTANT'
-        ? { teachingAssistants: { some: { userId } } }
-        : { instructorId: userId };
+        ? { teachingAssistants: { some: { userId } }, status: { not: 'REJECTED' as const } }
+        : { instructorId: userId, status: { not: 'REJECTED' as const } };
 
     const [courses, pendingSubmissions, gradedSubmissions, liveSessions, reviews, quizzes, assignments, studentEnrollments, quizAttempts, completionCertificates] = await Promise.all([
       prisma.course.findMany({
@@ -849,6 +849,59 @@ instructorRouter.post('/courses/:courseId/congratulate', requireCourseAccess, as
     });
 
     res.status(201).json({ certificate, congratulated: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+instructorRouter.get('/students/:studentId/details', async (req, res, next) => {
+  try {
+    const studentId = req.params.studentId.toString();
+    const instructorId = req.user!.id;
+    const whereCourse =
+      req.user!.role === 'TEACHING_ASSISTANT'
+        ? { teachingAssistants: { some: { userId: instructorId } } }
+        : { instructorId };
+
+    const enrollments = await prisma.enrollment.findMany({
+      where: { userId: studentId, course: whereCourse },
+      include: {
+        course: {
+          select: {
+            id: true,
+            titleEn: true,
+            titleAr: true,
+            instructor: { select: { profile: { select: { displayName: true } } } },
+          },
+        },
+      },
+    });
+
+    if (enrollments.length === 0 && !['ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)) {
+      return res.status(403).json({ error: 'Student is not enrolled in your courses' });
+    }
+
+    const student = await prisma.user.findUnique({
+      where: { id: studentId },
+      select: {
+        id: true,
+        email: true,
+        phone: true,
+        status: true,
+        profile: true,
+        quizAttempts: {
+          where: { quiz: { course: whereCourse } },
+          select: { id: true, scorePct: true, passed: true, quiz: { select: { courseId: true, titleEn: true, titleAr: true } } },
+        },
+        submissions: {
+          where: { assignment: { course: whereCourse } },
+          include: { assignment: { select: { courseId: true, titleEn: true, titleAr: true, maxScore: true } }, grade: true },
+        },
+      },
+    });
+
+    if (!student) return res.status(404).json({ error: 'Student not found' });
+    res.json({ student, enrollments });
   } catch (err) {
     next(err);
   }
