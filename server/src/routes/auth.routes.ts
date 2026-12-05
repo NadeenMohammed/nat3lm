@@ -19,9 +19,9 @@ function extractDeviceMeta(req: { headers: Record<string, string | string[] | un
   else if (/firefox/i.test(ua)) deviceLabel = 'Mozilla Firefox';
   else if (/safari/i.test(ua)) deviceLabel = 'Apple Safari';
   return {
-    deviceLabel,
-    ipAddress: req.ip || String(req.headers['x-forwarded-for'] || '127.0.0.1').split(',')[0],
-    userAgent: ua.slice(0, 240),
+    deviceLabel: deviceLabel.slice(0, 100),
+    ipAddress: (req.ip || String(req.headers['x-forwarded-for'] || '127.0.0.1').split(',')[0]).slice(0, 100),
+    userAgent: ua.slice(0, 180),
   };
 }
 

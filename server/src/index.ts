@@ -212,9 +212,15 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
           error: 'Database connection pool timeout. Please try again shortly.',
           code: err.code,
         });
+      case 'P2021':
+      case 'P2022':
+        return res.status(503).json({
+          error: `Database schema mismatch (${err.code}). Run prisma db push on your database.`,
+          code: err.code,
+        });
       default:
         return res.status(400).json({
-          error: 'Database request error. Please verify your input.',
+          error: `Database request error (${err.code}). Please verify your input.`,
           code: err.code,
         });
     }
